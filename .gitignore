@@ -12,3 +12,4 @@ __pycache__/
 *.so
 *.pdb
 python/ka3005p/__pycache__/
+dist/

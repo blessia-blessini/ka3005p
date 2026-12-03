@@ -1,4 +1,4 @@
-![Rust](https://github.com/Nicoretti/ka3005p/workflows/Rust/badge.svg)
+[![CI](https://github.com/Nicoretti/ka3005p/actions/workflows/ci.yml/badge.svg)](https://github.com/Nicoretti/ka3005p/actions/workflows/ci.yml)
 [![Crates.io](https://img.shields.io/crates/v/ka3005p.svg)](https://crates.io/crates/ka3005p)
 [![documentation](https://docs.rs/ka3005p/badge.svg)](https://docs.rs/ka3005p)
 ![Crates.io](https://img.shields.io/crates/d/ka3005p)
@@ -90,6 +90,51 @@ The Python module is built from this repository with [maturin](https://www.matur
 inside a **virtual environment (venv)** in `.venv/`: maturin and the module are installed
 into the venv only, never into the system Python. Step-by-step instructions for
 Windows and Linux: [python/README.md — Building from Source](python/README.md#building-from-source).
+
+## Smoke tests
+`scripts/smoke_test.py` (Python 3.8+, standard library only) runs elementary checks
+against a built CLI and, with `--python`, the installed Python module.
+
+**Without hardware** — what CI runs: version, help, `list`, exit code 2 on bad usage,
+exit code 1 and no panic for a missing device; with `--python` also import,
+`list_power_supplies()` and a catchable `Exception` for a missing device.
+
+```bash
+cargo build --release
+python scripts/smoke_test.py --cli target/release/ka3005p --python      # Windows: ka3005p.exe
+```
+
+**With hardware** — add `--device <port>` (e.g. `COM5`, `/dev/ttyACM0`; `ka3005p list` shows it).
+This additionally reads the status, sets the voltage and current **setpoints** to test values,
+reads them back and restores the originals. **The output must be off**: the test refuses to
+run (exit code 2) if it is on, and never switches it on. Still, disconnect any load first.
+
+```bash
+python scripts/smoke_test.py --cli target/release/ka3005p --python --device /dev/ttyACM0
+```
+
+The last line says whether hardware was tested: `hardware: RUN on <port>` or
+`hardware: NOT RUN`. Exit code 0 = all passed, 1 = a check failed, 2 = usage or precondition.
+
+## Continuous integration
+`.github/workflows/ci.yml` runs on pushes to `master`/`main`, on pull requests and on demand
+(Actions tab, *Run workflow*):
+
+1. **lint** — `cargo fmt --check`, `cargo clippy -D warnings` (with and without the Python module).
+2. **build + smoke test** — on native GitHub-hosted runners, each with unit tests, release CLI,
+   Python wheel, wheel install and the smoke test **without hardware**:
+
+   | | x64 (AMD64) | arm64 |
+   | :--- | :--- | :--- |
+   | Linux | `ubuntu-24.04` | `ubuntu-24.04-arm` |
+   | Windows | `windows-2025` | `windows-11-arm` |
+   | macOS | `macos-15-intel` | `macos-15` |
+
+3. **macOS universal** — combines both macOS CLI builds with `lipo` into one binary for
+   x64 + arm64 and smoke-tests it.
+
+Each run uploads the CLI binaries and wheels as artifacts (kept 14 days). The arm64 Linux and
+Windows runners are free for public repositories only.
 
 ## Known working power supplies
 If this tool works for you please add your device to this list:

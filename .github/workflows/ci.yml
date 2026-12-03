@@ -1,25 +1,162 @@
-name: Continues Integration
+# Continuous Integration: lint, then build + test + smoke test on 6 native runners
+# (Linux, Windows, macOS - each x64 and arm64), then one universal macOS binary.
+#
+# The smoke test runs WITHOUT hardware here (no power supply on hosted runners).
+# With a supply on your bench, run it locally with --device, see README.md
+# "Smoke tests".
+
+name: CI
 
 on:
+  push:
+    branches: [master, main]
   pull_request:
-    branches-ignore:
-      - master
-      - main
-      - gh-pages
+  workflow_dispatch:        # manual run from the Actions tab, on any branch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
+  MATURIN_SPEC: "maturin>=1.5,<2.0"   # same range as pyproject.toml [build-system]
+  PYTHON_VERSION: "3.12"
 
+defaults:
+  run:
+    shell: bash             # also on Windows (Git Bash), so one script serves all runners
 
 jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
-
+  lint:
+    name: lint (fmt, clippy)
+    runs-on: ubuntu-24.04
     steps:
-    - uses: actions/checkout@v2
+      - uses: actions/checkout@v7
 
-    - name: Setup Development Environment
-      uses: ./.github/actions/ka3005p-dev
+      - name: Install libudev (serialport crate)
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
 
-    - name: Run all tests
-      run: just test
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: rustfmt, clippy
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+
+      - name: cargo clippy (CLI + library)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: cargo clippy (with Python module)
+        run: cargo clippy --all-targets --features python_module -- -D warnings
+
+  build-test:
+    name: build + smoke test (${{ matrix.name }})
+    needs: lint
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64,     runner: ubuntu-24.04,     target: x86_64-unknown-linux-gnu }
+          - { name: linux-arm64,   runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { name: windows-x64,   runner: windows-2025,     target: x86_64-pc-windows-msvc }
+          - { name: windows-arm64, runner: windows-11-arm,   target: aarch64-pc-windows-msvc }
+          - { name: macos-x64,     runner: macos-15-intel,   target: x86_64-apple-darwin }
+          - { name: macos-arm64,   runner: macos-15,         target: aarch64-apple-darwin }
+    env:
+      EXE: ${{ startsWith(matrix.runner, 'windows') && '.exe' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install libudev (serialport crate)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Show toolchain
+        run: |
+          rustc -vV
+          python -c "import platform, sys; print(sys.version, platform.machine())"
+
+      - name: Unit tests
+        run: |
+          cargo test --target ${{ matrix.target }} --all-targets
+          cargo test --target ${{ matrix.target }} --doc
+
+      - name: Build CLI (release)
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Build Python wheel
+        # auditwheel warn: on Linux the module links libudev, which manylinux does
+        # not allow; fine for this smoke test, a release would have to repair it.
+        run: |
+          python -m pip install --disable-pip-version-check "$MATURIN_SPEC"
+          maturin build --release --target ${{ matrix.target }} --out dist --auditwheel warn
+
+      - name: Install Python wheel
+        run: python -m pip install --disable-pip-version-check dist/*.whl
+
+      - name: Smoke test (no hardware)
+        run: python scripts/smoke_test.py --cli "target/${{ matrix.target }}/release/ka3005p$EXE" --python
+
+      - name: Stage artifacts
+        run: |
+          mkdir -p out
+          cp "target/${{ matrix.target }}/release/ka3005p$EXE" "out/ka3005p-${{ matrix.target }}$EXE"
+          cp dist/*.whl out/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ka3005p-${{ matrix.name }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+
+  macos-universal:
+    name: macOS universal binary (x64 + arm64)
+    needs: build-test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ka3005p-macos-*
+          path: in
+          merge-multiple: true
+
+      - name: Combine with lipo
+        run: |
+          lipo -create -output ka3005p \
+            in/ka3005p-x86_64-apple-darwin in/ka3005p-aarch64-apple-darwin
+          chmod +x ka3005p
+          lipo -info ka3005p
+          lipo ka3005p -verify_arch x86_64 arm64
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Smoke test universal binary (native arm64 slice, no hardware)
+        run: python scripts/smoke_test.py --cli ./ka3005p
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ka3005p-macos-universal
+          path: ka3005p
+          if-no-files-found: error
+          retention-days: 14
