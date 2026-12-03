@@ -82,6 +82,15 @@ If you wish to build the gnu versions you will need to download the libudev depe
 sudo apt install libudev-dev
 ```
 
+On Windows, `cargo build --release` (MSVC toolchain) builds `target\release\ka3005p.exe`;
+no extra dependency is needed.
+
+## Python bindings
+The Python module is built from this repository with [maturin](https://www.maturin.rs)
+inside a **virtual environment (venv)** in `.venv/`: maturin and the module are installed
+into the venv only, never into the system Python. Step-by-step instructions for
+Windows and Linux: [python/README.md — Building from Source](python/README.md#building-from-source).
+
 ## Known working power supplies
 If this tool works for you please add your device to this list:
 * Korad KA3005P
