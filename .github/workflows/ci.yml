@@ -1,5 +1,7 @@
 # Continuous Integration: lint, then build + test + smoke test on 6 native runners
-# (Linux, Windows, macOS - each x64 and arm64), then one universal macOS binary.
+# (Linux, Windows, macOS - each x64 and arm64), then one universal macOS binary,
+# then one package with a download page (DOWNLOADS.md). On a tag push the package
+# is published as a GitHub Release, with that page as the release text.
 #
 # The smoke test runs WITHOUT hardware here (no power supply on hosted runners).
 # With a supply on your bench, run it locally with --device, see README.md
@@ -10,6 +12,7 @@ name: CI
 on:
   push:
     branches: [master, main]
+    tags: ["*"]             # e.g. 0.8.0 or v0.8.0; must match the Cargo.toml version (checked)
   pull_request:
   workflow_dispatch:        # manual run from the Actions tab, on any branch
 
@@ -31,7 +34,7 @@ defaults:
 
 jobs:
   lint:
-    name: lint (fmt, clippy)
+    name: lint (fmt, clippy, script tests)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -55,6 +58,9 @@ jobs:
 
       - name: cargo clippy (with Python module)
         run: cargo clippy --all-targets --features python_module -- -D warnings
+
+      - name: Unit tests of the scripts (smoke test, release page)
+        run: python -m unittest discover -s scripts -p "test_*.py" -v
 
   build-test:
     name: build + smoke test (${{ matrix.name }})
@@ -130,6 +136,8 @@ jobs:
     name: macOS universal binary (x64 + arm64)
     needs: build-test
     runs-on: macos-15
+    env:
+      UNIVERSAL: ka3005p-universal-apple-darwin   # file name expected by make_release_page.py
     steps:
       - uses: actions/checkout@v7
 
@@ -141,22 +149,83 @@ jobs:
 
       - name: Combine with lipo
         run: |
-          lipo -create -output ka3005p \
+          lipo -create -output "$UNIVERSAL" \
             in/ka3005p-x86_64-apple-darwin in/ka3005p-aarch64-apple-darwin
-          chmod +x ka3005p
-          lipo -info ka3005p
-          lipo ka3005p -verify_arch x86_64 arm64
+          chmod +x "$UNIVERSAL"
+          lipo -info "$UNIVERSAL"
+          lipo "$UNIVERSAL" -verify_arch x86_64 arm64
 
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Smoke test universal binary (native arm64 slice, no hardware)
-        run: python scripts/smoke_test.py --cli ./ka3005p
+        run: python scripts/smoke_test.py --cli "./$UNIVERSAL"
 
       - uses: actions/upload-artifact@v7
         with:
           name: ka3005p-macos-universal
-          path: ka3005p
+          path: ${{ env.UNIVERSAL }}
           if-no-files-found: error
           retention-days: 14
+
+  package:
+    name: package + download page
+    needs: [build-test, macos-universal]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write       # only the release step needs it, on tag pushes
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ka3005p-*
+          path: in
+          merge-multiple: true
+
+      - name: Version from Cargo.toml (and tag check)
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          test -n "$version" || { echo "::error::no version in Cargo.toml"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="${GITHUB_REF#refs/tags/}"
+            if [[ "${tag#v}" != "$version" ]]; then
+              echo "::error::tag $tag does not match the Cargo.toml version $version"
+              exit 1
+            fi
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Collect files and write DOWNLOADS.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          python3 scripts/make_release_page.py --in in --out release \
+            --version "$VERSION" --repo "$GITHUB_REPOSITORY" ${TAG:+--tag "$TAG"}
+          ls -l release
+          cat release/DOWNLOADS.md >> "$GITHUB_STEP_SUMMARY"   # the page, on this run's summary
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ka3005p-${{ steps.version.outputs.version }}-all-platforms
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release (tag pushes only)
+        if: steps.version.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+            gh release edit "$TAG" --notes-file release/DOWNLOADS.md
+          else
+            gh release create "$TAG" release/* --verify-tag \
+              --title "ka3005p $TAG" --notes-file release/DOWNLOADS.md
+          fi

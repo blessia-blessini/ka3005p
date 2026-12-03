@@ -132,9 +132,21 @@ The last line says whether hardware was tested: `hardware: RUN on <port>` or
 
 3. **macOS universal** — combines both macOS CLI builds with `lipo` into one binary for
    x64 + arm64 and smoke-tests it.
+4. **package** — `scripts/make_release_page.py` gives the files user-facing names
+   (`ka3005p-<version>-windows-x64.exe`, `…-macos-universal`, …), writes `SHA256SUMS.txt`
+   and **`DOWNLOADS.md`**: one page with a "which file do I need" table and install / usage
+   instructions. The page is shown on the run's summary page, and everything is uploaded as
+   one artifact `ka3005p-<version>-all-platforms` (kept 14 days).
 
-Each run uploads the CLI binaries and wheels as artifacts (kept 14 days). The arm64 Linux and
-Windows runners are free for public repositories only.
+**Releasing:** push a tag that matches the version in `Cargo.toml` (`0.8.0` or `v0.8.0`;
+a mismatch fails the job). The package job then creates the GitHub Release with all files
+and uses `DOWNLOADS.md` as the release text.
+
+```bash
+git tag 0.8.0 && git push origin 0.8.0
+```
+
+The arm64 Linux and Windows runners are free for public repositories only.
 
 ## Known working power supplies
 If this tool works for you please add your device to this list:
