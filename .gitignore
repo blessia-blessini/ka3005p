@@ -14,3 +14,4 @@ __pycache__/
 python/ka3005p/__pycache__/
 dist/
 python/ka3005p/typeshed.pyi
+python/ka3005p/ka3005p.cp312-win_amd64.pyd
