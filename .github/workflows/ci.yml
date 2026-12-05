@@ -89,16 +89,7 @@ jobs:
           - { name: windows-x64,   runner: windows-latest,   target: x86_64-pc-windows-msvc }
           - { name: windows-arm64, runner: windows-11-arm,   target: aarch64-pc-windows-msvc }
           - { name: macos-x64,     runner: macos-15-intel,   target: x86_64-apple-darwin }
-          # TEMPORARY WORKAROUND (2026-12-03): GitHub-hosted Apple Silicon runners
-          # (macos-15, macos-26, macos-latest) did not pick up our jobs at all - a
-          # GitHub-wide arm64 macOS capacity shortage since November 2026, see
-          # https://github.com/actions/runner-images/issues/15291 . So the arm64 slice
-          # is CROSS-built on Intel: compiled and checked for architecture, but NOT
-          # executed here. The native arm64 smoke test is the opt-in job
-          # "macos-arm64-native" below. To revert once GitHub has capacity again:
-          # runner -> macos-15, delete "cross: true", set macos-universal back to
-          # macos-15 and drop the job "macos-arm64-native".
-          - { name: macos-arm64,   runner: macos-15-intel,   target: aarch64-apple-darwin, cross: true }
+          - { name: macos-arm64,   runner: macos-15,         target: aarch64-apple-darwin }
     env:
       EXE: ${{ startsWith(matrix.runner, 'windows') && '.exe' || '' }}
     steps:
@@ -122,14 +113,9 @@ jobs:
           python -c "import platform, sys; print(sys.version, platform.machine())"
 
       - name: Unit tests
-        if: ${{ !matrix.cross }}
         run: |
           cargo test --target ${{ matrix.target }} --all-targets
           cargo test --target ${{ matrix.target }} --doc
-
-      - name: Unit tests - compile only (cross build, cannot run on this CPU)
-        if: ${{ matrix.cross }}
-        run: cargo test --target ${{ matrix.target }} --all-targets --no-run
 
       - name: Build CLI (release)
         run: cargo build --release --target ${{ matrix.target }}
@@ -142,22 +128,10 @@ jobs:
           maturin build --release --target ${{ matrix.target }} --out dist --auditwheel warn
 
       - name: Install Python wheel
-        if: ${{ !matrix.cross }}
         run: python -m pip install --disable-pip-version-check dist/*.whl
 
       - name: Smoke test (no hardware)
-        if: ${{ !matrix.cross }}
         run: python scripts/smoke_test.py --cli "target/${{ matrix.target }}/release/ka3005p$EXE" --python
-
-      - name: Architecture check (cross build - not executed here)
-        if: ${{ matrix.cross }}
-        run: |
-          bin="target/${{ matrix.target }}/release/ka3005p"
-          file "$bin"
-          lipo "$bin" -verify_arch arm64
-          ls dist/*.whl
-          ls dist/*.whl | grep -q '_arm64\.whl$' || { echo "::error::no arm64 wheel in dist/"; exit 1; }
-          echo "::warning::macOS arm64 is cross-built on Intel and NOT executed in this run (temporary workaround, see ci.yml)"
 
       - name: Stage artifacts
         run: |
@@ -175,11 +149,9 @@ jobs:
   macos-universal:
     name: macOS universal binary (x64 + arm64)
     needs: build-test
-    # TEMPORARY WORKAROUND (2026-12-03): Intel instead of macos-15 (arm64), which
-    # GitHub does not assign at the moment - see the comment at the macos-arm64 leg.
-    # On Intel the smoke test runs the x64 slice; the arm64 slice is only verified
-    # with lipo.
-    runs-on: macos-15-intel
+    # Apple Silicon: the smoke test runs the arm64 slice; the x64 slice was already
+    # smoke-tested natively in the macos-x64 leg, and lipo verifies both are present.
+    runs-on: macos-15
     env:
       UNIVERSAL: ka3005p-universal-apple-darwin   # file name expected by make_release_page.py
     steps:
@@ -212,37 +184,6 @@ jobs:
           path: ${{ env.UNIVERSAL }}
           if-no-files-found: error
           retention-days: 14
-
-  # TEMPORARY (2026-12-03), part of the arm64 macOS workaround above: the native
-  # arm64 smoke test of the cross-built CLI and wheel. OFF by default, because a job
-  # that GitHub never assigns a machine keeps the whole run pending for hours.
-  # Switch on: repository variable MACOS_ARM64_RUNNER = macos-15 (Settings ->
-  # Secrets and variables -> Actions -> Variables). Not needed by "package", so it
-  # never blocks a release.
-  macos-arm64-native:
-    name: native arm64 smoke test (opt-in)
-    needs: build-test
-    if: ${{ vars.MACOS_ARM64_RUNNER != '' }}
-    runs-on: ${{ vars.MACOS_ARM64_RUNNER }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: ka3005p-macos-arm64
-          path: in
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-
-      - name: Install Python wheel
-        run: python -m pip install --disable-pip-version-check in/*.whl
-
-      - name: Smoke test (no hardware)
-        run: |
-          chmod +x in/ka3005p-aarch64-apple-darwin
-          python scripts/smoke_test.py --cli in/ka3005p-aarch64-apple-darwin --python
 
   package:
     name: package + download page

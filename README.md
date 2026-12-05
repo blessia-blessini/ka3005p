@@ -128,13 +128,7 @@ The last line says whether hardware was tested: `hardware: RUN on <port>` or
    | :--- | :--- | :--- |
    | Linux | `ubuntu-24.04` | `ubuntu-24.04-arm` |
    | Windows | `windows-latest` | `windows-11-arm` |
-   | macOS | `macos-15-intel` | `macos-15-intel`, cross-built (temporary, see below) |
-
-   **Temporary (since 2026-12):** GitHub's Apple Silicon runners currently do not pick up
-   jobs ([runner-images#15291](https://github.com/actions/runner-images/issues/15291)), so the
-   macOS arm64 build is cross-compiled on Intel and checked for its architecture, but **not
-   executed**. The native arm64 smoke test is the opt-in job `macos-arm64-native`: set the
-   repository variable `MACOS_ARM64_RUNNER` to `macos-15` to run it. `ci.yml` says how to revert.
+   | macOS | `macos-15-intel` | `macos-15` (Apple Silicon) |
 
 3. **macOS universal** — combines both macOS CLI builds with `lipo` into one binary for
    x64 + arm64 and smoke-tests it.

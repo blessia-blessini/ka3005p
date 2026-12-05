@@ -30,4 +30,8 @@ dev = ["pytest", "maturin_import_hook"]
 [tool.maturin]
 python-source = "python"
 features = ["pyo3/extension-module", "python_module"]
+# maturin builds the Python module as a cdylib itself (cargo rustc --crate-type cdylib),
+# so Cargo.toml needs no "cdylib": that one made the lib and the bin both write
+# ka3005p.pdb on Windows (cargo "output filename collision" warning).
+bindings = "pyo3"
 

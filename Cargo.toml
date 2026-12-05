@@ -1,10 +1,11 @@
 [package]
 name = "ka3005p"
-version = "0.7.1"
+version = "0.7.2"
 authors = [
-    "Nicola Coretti <nico.coretti@gmail.com>", 
+    "Nicola Coretti <nico.coretti@gmail.com>",
     "Daniel Hartig <daniel-hartig@gmx.de>",
-    "Jack Newman <Jack.Newman12@gmail.com>"
+    "Jack Newman <Jack.Newman12@gmail.com>",
+    "Blessia Blessini <blessia@blessini.com>"
 ]
 edition = "2021"
 autobins = false
@@ -32,7 +33,8 @@ python_module = ["pyo3"]
 [lib]
 name = "ka3005p"
 path = "src/lib.rs"
-crate-type = ["rlib", "cdylib"]
+# Only rlib: the Python module (cdylib) is built by maturin, see pyproject.toml.
+crate-type = ["rlib"]
 
 [[bin]]
 name = "ka3005p"
