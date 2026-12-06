@@ -1,0 +1,64 @@
+# LEGAL NOTE:
+# Copyright (C) 2026 Blessia Blessini, owner of blessini.com
+# email: blessia AT blessini.com
+#
+# This program is licenced under the
+#   Apache License Version 2.0, January 2004
+#     http://www.apache.org/licenses/
+#   Licence can be found in the root folder of the repository
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# END OF NOTE
+
+# FOSS scan of psuctl with Legattice (ORT + ScanCode): every licence and
+# copyright in psuctl and its dependencies, the open topics a person must
+# decide, an SBOM and the notice additions. Results: the artifact of this run.
+#
+# A separate workflow, started by hand, on purpose: GitHub checks a call to
+# another repository's workflow when a run starts, so a wrong input or secret
+# here would make every CI run fail at its start.
+#
+# The decisions (ledger) and ort.yml live in a private repository; its name and
+# a read-only deploy key are secrets, so this public run's log shows *** for
+# both, and the outputs carry no rationale and no decider.
+
+name: FOSS scan
+
+on:
+  workflow_dispatch:
+    inputs:
+      block_at:
+        description: 'Fail when undecided topics reach this severity (the reports are still written)'
+        type: choice
+        options: [none, high, medium, low]
+        default: none
+      fresh:
+        description: 'Scan everything again, ignoring earlier scan results'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  foss-scan:
+    # actions: read - the scan takes up the store of earlier results ("ort-store")
+    permissions:
+      contents: read
+      actions: read
+    # @main, as in Lattice's build: same owner, an accepted risk.
+    uses: blessia-blessini/legattice/.github/workflows/scan.yml@main
+    with:
+      repository: ${{ github.repository }}
+      ref: ${{ github.sha }}
+      package_managers: Cargo   # pyproject.toml has no Python dependencies (maturin builds the Rust code)
+      shards: '8'               # about 60 crates; small pieces
+      block_at: ${{ inputs.block_at }}
+      fresh: ${{ inputs.fresh }}
+      repository_config: ort.yml   # paths inside the ledger repository
+      ledger: ledger
+    secrets:
+      ledger_repository: ${{ secrets.LEGATTICE_LEDGER_REPOSITORY }}
+      ledger_key: ${{ secrets.LEGATTICE_LEDGER_KEY }}
