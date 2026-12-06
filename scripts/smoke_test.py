@@ -312,6 +312,24 @@ def hw_set(cli, device, command, value):
 
 
 #**************************************************************
+# run_all
+#**************************************************************
+def run_all(*actions):
+    """Call every action, even when an earlier one raises; then re-raise the
+    first error. Used to restore both setpoints when one restore fails."""
+    first_error = None
+    for action in actions:
+        try:
+            action()
+        except BaseException as err:  # also Ctrl+C: the other restores still run
+            if first_error is None:
+                first_error = err
+    if first_error is not None:
+        raise first_error
+# run_all END **************************************************
+
+
+#**************************************************************
 # hw_checks
 #**************************************************************
 def hw_checks(runner, cli, device, with_python):
@@ -353,8 +371,8 @@ def hw_checks(runner, cli, device, with_python):
                 f"current setpoint {now['i_set']}, expected {i_test}"
             assert now["output"] == "Off", "output switched on during the test"
         finally:
-            hw_set(cli, device, "voltage", start["v_set"])
-            hw_set(cli, device, "current", start["i_set"])
+            run_all(lambda: hw_set(cli, device, "voltage", start["v_set"]),
+                    lambda: hw_set(cli, device, "current", start["i_set"]))
         return f"set {v_test} V / {i_test} A, read back"
 
     def setpoints_restored():

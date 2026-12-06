@@ -92,6 +92,8 @@ PLATFORMS = (
 
 CHECKSUM_FILE = "SHA256SUMS.txt"
 PAGE_FILE = "DOWNLOADS.md"
+# Linux CLI and wheels are built on ubuntu-24.04 and link libudev (no manylinux)
+LINUX_NEEDS = "a distribution as recent as Ubuntu 24.04 (glibc) and `libudev`"
 
 
 #**************************************************************
@@ -254,7 +256,7 @@ chmod +x {cli['linux-x64']}
 sudo usermod -aG dialout "$USER"     # serial port access; log out and in once
 ./{cli['linux-x64']} list
 ```
-The Linux files are built on Ubuntu 24.04 and need a similarly recent distribution (glibc) and `libudev`.
+The Linux files need {LINUX_NEEDS}.
 
 **Everyday commands** (same on every system; shown as `ka3005p` - use your downloaded file name,
 or rename the file; the supply is found automatically):
@@ -281,6 +283,7 @@ ps.current = 0.5
 print(ps.status)
 ```
 A `PowerSupply` object may be used only from the thread that created it.
+The Linux wheels need {LINUX_NEEDS} as well.
 
 ## 4. Check the download (optional)
 

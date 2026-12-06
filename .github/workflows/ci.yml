@@ -122,7 +122,8 @@ jobs:
 
       - name: Build Python wheel
         # auditwheel warn: on Linux the module links libudev, which manylinux does
-        # not allow; fine for this smoke test, a release would have to repair it.
+        # not allow. The release ships these linux_* wheels as they are; they need
+        # a recent glibc and libudev, as DOWNLOADS.md says (make_release_page.py).
         run: |
           python -m pip install --disable-pip-version-check "$MATURIN_SPEC"
           maturin build --release --target ${{ matrix.target }} --out dist --auditwheel warn

@@ -7,6 +7,14 @@
 # KA3005P
 Command line tool to control power supplies created by Korad, Tenma, RS, Velleman, Stamos, (and other clones) via their serial interface.
 
+> **About this fork.** This repository is a fork of
+> [Nicoretti/ka3005p](https://github.com/Nicoretti/ka3005p), branched at its release `0.7.0`
+> (commit `ae48c1f`); the full upstream history is kept. It adds CI for Windows, macOS and Linux,
+> release downloads, smoke tests and fixes — see the commit history after `0.7.0`.
+> It is maintained independently and is not affiliated with or endorsed by the upstream maintainer,
+> nor by Korad, Tenma, RS, Velleman or Stamos. Brand and model names are trademarks of their owners
+> and are used here only to name the power supplies this tool works with.
+
 <p align="center">
     <img src='TenmaPSU.jpg' width="75%" height="75%">
 </p>

@@ -122,6 +122,15 @@ class MakeReleasePageTest(unittest.TestCase):
         page = (self.out_dir / mrp.PAGE_FILE).read_text(encoding="utf-8")
         self.assertNotIn("/releases/download/", page)
 
+    def test_linux_needs_stated_for_cli_and_wheels(self):
+        # review finding: the glibc/libudev note was missing in the Python section
+        fake_artifacts(self.in_dir)
+        self.run_main()
+        page = (self.out_dir / mrp.PAGE_FILE).read_text(encoding="utf-8")
+        cli_part, python_part = page.split("## 3. Install and use the Python module")
+        self.assertIn(mrp.LINUX_NEEDS, cli_part)
+        self.assertIn(mrp.LINUX_NEEDS, python_part)
+
     def test_missing_file_fails_and_writes_nothing(self):
         fake_artifacts(self.in_dir, skip=("ka3005p-aarch64-unknown-linux-gnu",
                                           "ka3005p-9.8.7-cp312-cp312-win_arm64.whl"))
@@ -170,6 +179,41 @@ class AbsoluteCliTest(unittest.TestCase):
         path = Path(tempfile.gettempdir()).resolve() / "ka3005p"
         self.assertEqual(smoke_test.absolute_cli(path), path)
 # AbsoluteCliTest END ******************************************
+
+
+#**************************************************************
+# RunAllTest
+#**************************************************************
+class RunAllTest(unittest.TestCase):
+    """Review finding: a failed voltage restore skipped the current restore."""
+
+    def test_later_actions_run_after_a_failure_and_first_error_is_raised(self):
+        calls = []
+
+        def fail(name):
+            calls.append(name)
+            raise AssertionError(name)
+
+        with self.assertRaises(AssertionError) as ctx:
+            smoke_test.run_all(lambda: fail("voltage"), lambda: fail("current"))
+        self.assertEqual(calls, ["voltage", "current"])
+        self.assertEqual(str(ctx.exception), "voltage")
+
+    def test_ctrl_c_does_not_skip_the_rest(self):
+        calls = []
+
+        def interrupted():
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            smoke_test.run_all(interrupted, lambda: calls.append("current"))
+        self.assertEqual(calls, ["current"])
+
+    def test_all_succeed(self):
+        calls = []
+        smoke_test.run_all(lambda: calls.append(1), lambda: calls.append(2))
+        self.assertEqual(calls, [1, 2])
+# RunAllTest END ***********************************************
 
 
 if __name__ == "__main__":
