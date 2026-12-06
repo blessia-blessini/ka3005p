@@ -61,7 +61,7 @@ On Windows (MSVC Rust toolchain) you also need the Visual Studio Build Tools wit
 
 1. Clone the repository:
    ```bash
-   git clone git@github.com:nicoretti/ka3005p.git
+   git clone https://github.com/blessia-blessini/ka3005p.git
    cd ka3005p
    ```
 

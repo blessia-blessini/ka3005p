@@ -1,8 +1,8 @@
-[![CI](https://github.com/Nicoretti/ka3005p/actions/workflows/ci.yml/badge.svg)](https://github.com/Nicoretti/ka3005p/actions/workflows/ci.yml)
+[![CI](https://github.com/blessia-blessini/ka3005p/actions/workflows/ci.yml/badge.svg)](https://github.com/blessia-blessini/ka3005p/actions/workflows/ci.yml)
 [![Crates.io](https://img.shields.io/crates/v/ka3005p.svg)](https://crates.io/crates/ka3005p)
 [![documentation](https://docs.rs/ka3005p/badge.svg)](https://docs.rs/ka3005p)
 ![Crates.io](https://img.shields.io/crates/d/ka3005p)
-![GitHub](https://img.shields.io/github/license/Nicoretti/ka3005p)
+![GitHub](https://img.shields.io/github/license/blessia-blessini/ka3005p)
 
 # KA3005P
 Command line tool to control power supplies created by Korad, Tenma, RS, Velleman, Stamos, (and other clones) via their serial interface.
@@ -63,7 +63,7 @@ Voltage: 12.10, Current: 0.302, Channel1: CV, Channel2: CV, Lock: Off, Beep: On,
 ```
 
 ## Installation
-1. Grab the latest binaries from the [Releases](https://github.com/JackNewman12/ka3005p/releases)
+1. Grab the latest binaries from the [latest release](../../releases/latest)
 2. Run the binary!
 3. Optionally copy to your bin folder for system wide access
 ```bash
@@ -72,7 +72,7 @@ mv ka3005p-x86_64-unknown-linux-musl /usr/bin/ka3005p
 ## Building
 Building of the musl versions should be as simple as
 ```bash
-git clone git@github.com:Nicoretti/ka3005p.git
+git clone https://github.com/blessia-blessini/ka3005p.git
 cd ka3005p
 cargo build --release --target x86_64-unknown-linux-musl
 ```
