@@ -1,4 +1,4 @@
-[![CI](https://github.com/Nicoretti/ka3005p/actions/workflows/ci.yml/badge.svg)](https://github.com/Nicoretti/ka3005p/actions/workflows/ci.yml)
+[![CI](https://github.com/blessia-blessini/ka3005p/actions/workflows/ci.yml/badge.svg)](https://github.com/blessia-blessini/ka3005p/actions/workflows/ci.yml)
 [![Crates.io](https://img.shields.io/crates/v/ka3005p.svg)](https://crates.io/crates/ka3005p)
 [![documentation](https://docs.rs/ka3005p/badge.svg)](https://docs.rs/ka3005p)
 ![Crates.io](https://img.shields.io/crates/d/ka3005p)
