@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "source": {
+    "product": {
+      "repository": "blessia-blessini/ka3005p",
+      "ref": "92fcaee986d957c817c56b951e7597413a0f346d"
+    },
+    "date": "2026-12-07",
+    "legattice": "90008e85025c4a28c88bfda49780be6bcca08382",
+    "ledger": "f339864e4bf936c92902dcab337938be0c7e2dd8",
+    "run": "https://github.com/blessia-blessini/ka3005p/actions/runs/47784796361"
+  },
+  "additions": [
+    {
+      "topic": "LT-3e0f73d8f3",
+      "package": {
+        "id": "Crate::regex-syntax:0.8.8",
+        "ecosystem": "cargo",
+        "name": "regex-syntax",
+        "version": "0.8.8"
+      },
+      "licences": [
+        "Unicode-DFS-2016"
+      ],
+      "decision": {
+        "outcome": "accept-as",
+        "licence": "Apache-2.0 AND Unicode-DFS-2016",
+        "date": "2026-12-07"
+      },
+      "files": [
+        {
+          "path": "src/unicode_tables/LICENSE-UNICODE",
+          "sha1": "68d12a03b339648117165b9c021b93f26974d6f6",
+          "lines": [
+            [
+              1,
+              57
+            ]
+          ]
+        }
+      ],
+      "copyrights": [
+        "Copyright (c) 1991-2018 Unicode, Inc."
+      ]
+    }
+  ]
+}
