@@ -138,7 +138,7 @@ class MakeReleasePageTest(unittest.TestCase):
 
     def test_notices_published_checksummed_and_named_on_page(self):
         fake_artifacts(self.in_dir)
-        notices = self.tmp / "NOTICE_DEFAULT"
+        notices = self.tmp / "THIRD-PARTY-NOTICES.md"
         notices.write_text("third-party licences", encoding="utf-8")
         self.assertEqual(self.run_main("--tag", VERSION, "--notices", str(notices)), 0)
         self.assertEqual((self.out_dir / mrp.NOTICES_FILE).read_text(encoding="utf-8"),

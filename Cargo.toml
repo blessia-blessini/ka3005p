@@ -34,7 +34,7 @@ keywords = ["power-supply", "remote-control", "serial", "ka3005p", "korad"]
 categories = ["command-line-utilities"]
 # What crates.io receives, and nothing else (a published version can never be
 # deleted): the code, the manifest, the lock file, the README and the licences.
-# Not: foss/ (scan output, 4.5 MB; the notices go with binaries and wheels),
+# Not: foss/ (scan output, about 3 MB; the notices go with binaries and wheels),
 # CI, scripts, docs, the README photo (crates.io shows it from GitHub).
 include = [
     "/src/**",

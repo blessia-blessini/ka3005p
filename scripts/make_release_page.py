@@ -95,7 +95,7 @@ PLATFORMS = (
 CHECKSUM_FILE = "SHA256SUMS.txt"
 PAGE_FILE = "DOWNLOADS.md"
 # Third-party licences, from the FOSS scan (ci.yml job "notices"); same name in the wheels
-NOTICES_FILE = "THIRD-PARTY-NOTICES.txt"
+NOTICES_FILE = "THIRD-PARTY-NOTICES.md"
 # Linux CLI and wheels are built on ubuntu-22.04 (ci.yml) and need only glibc
 LINUX_NEEDS = "glibc 2.35 or newer: Ubuntu 22.04, Debian 12 or newer"
 

@@ -65,8 +65,8 @@ jobs:
       ledger_repository: ${{ secrets.LEGATTICE_LEDGER_REPOSITORY }}
       ledger_key: ${{ secrets.LEGATTICE_LEDGER_KEY }}
 
-  # Keeps foss/ on dev up to date with the scan: if the scan's notices, SBOM or
-  # notice additions differ from those committed on dev, a branch made FROM dev with only foss/ changed is
+  # Keeps foss/ on dev up to date with the scan: if the notices, SBOM or notice
+  # additions differ from those committed on dev, a branch made FROM dev with only foss/ changed is
   # pushed and a pull request into dev opened, never two for the same scanned
   # commit. foss/scan.json records which Cargo.lock was scanned; ci.yml (job
   # notices) checks it against the Cargo.lock it builds.
@@ -82,10 +82,29 @@ jobs:
         with:
           ref: dev
 
+      # The scanned commit: the notices are made from its lock file and settings.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          path: scanned
+
       - uses: actions/download-artifact@v8
         with:
           name: ${{ needs.foss-scan.outputs.results_artifact }}
           path: results
+
+      # Third-party notices from the scanned Cargo.lock, the settings
+      # foss/notices-config.json and the notice additions this scan's ledger
+      # decided. Not ORT's notices (NOTICE_DEFAULT): they list the licences ORT
+      # detected, not the decided ones (Legattice docs/notices.md, issue #1).
+      # Fails without writing if an addition does not match the crate's files.
+      # @main: same owner as psuctl, an accepted risk (as the scan above).
+      - name: Third-party notices (Legattice)
+        uses: blessia-blessini/legattice/.github/actions/notices@main
+        with:
+          product: scanned
+          additions: ${{ github.workspace }}/results/topics/notice-additions.json
+          out-dir: ${{ github.workspace }}/made
 
       - name: Compare with foss/ on dev; open a pull request if they differ
         env:
@@ -95,7 +114,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p new
-          cp results/report/Cargo/NOTICE_DEFAULT       new/THIRD-PARTY-NOTICES.txt
+          cp made/foss/THIRD-PARTY-NOTICES.md          new/THIRD-PARTY-NOTICES.md
+          cp made/foss/notices.json                    new/notices.json
           cp results/report/Cargo/bom.cyclonedx.json   new/sbom.cyclonedx.json
           cp results/topics/notice-additions.json      new/notice-additions.json
           lock=$(gh api "repos/$GITHUB_REPOSITORY/contents/Cargo.lock?ref=$SCANNED" --jq .sha)
@@ -108,11 +128,15 @@ jobs:
                    | walk(if type == "string" then gsub("@[0-9a-f]{40}"; "@<commit>") else . end)' "$1"
           }
           changed=""
-          for f in THIRD-PARTY-NOTICES.txt scan.json; do
+          for f in THIRD-PARTY-NOTICES.md scan.json; do
             cmp -s "new/$f" "foss/$f" || changed="$changed $f"
           done
-          # notice-additions.json: its "source" (date, commit, run) changes on every
-          # scan; only the additions themselves count.
+          # notice-additions.json and notices.json: the additions' "source" (date,
+          # commit, run) changes on every scan; only the rest counts.
+          if [ ! -f foss/notices.json ] ||
+             [ "$(jq -S 'del(.additionsSource)' new/notices.json)" != "$(jq -S 'del(.additionsSource)' foss/notices.json)" ]; then
+            changed="$changed notices.json"
+          fi
           if [ ! -f foss/notice-additions.json ] ||
              [ "$(jq -S .additions new/notice-additions.json)" != "$(jq -S .additions foss/notice-additions.json)" ]; then
             changed="$changed notice-additions.json"

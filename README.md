@@ -196,7 +196,7 @@ The last line says whether hardware was tested: `hardware: RUN on <port>` or
 
 1. **lint** — `cargo fmt --check`, `cargo clippy -D warnings` (whole workspace, and with the Python
    module), unit tests of the scripts.
-   **notices** — takes `foss/THIRD-PARTY-NOTICES.txt` if `foss/scan.json` names this `Cargo.lock`
+   **notices** — takes `foss/THIRD-PARTY-NOTICES.md` if `foss/scan.json` names this `Cargo.lock`
    (see *Third-party licences* below); on a tag a missing or outdated scan stops the run.
 2. **build + smoke test** — on native GitHub-hosted runners, each with unit tests, release CLI,
    Python wheel (with the third-party notices inside), wheel install and the smoke test
@@ -271,18 +271,24 @@ their notices go with every copy. These come from a scan, never written by hand:
    ledger repository (the scan reads it with a read-only deploy key, secrets
    `LEGATTICE_LEDGER_REPOSITORY` and `LEGATTICE_LEDGER_KEY`); the public outputs carry the
    outcome, never the reasons or who decided.
-3. **Pull request** — when the scan's results differ from `foss/` on `dev`, the scan opens a
+3. **Notices** — Legattice's `notices` command writes them from the scanned `Cargo.lock`, the
+   settings `foss/notices-config.json` (product, licence, build targets) and the decisions.
+   Only declared or decided licences enter, never what the scan merely detected; a copyleft
+   library (serialport: MPL-2.0) gets its full licence text and the link to the source of
+   exactly the version shipped.
+4. **Pull request** — when the results differ from `foss/` on `dev`, the scan opens a
    pull request into `dev` with only these files changed (needs *Settings → Actions → General
    → Allow GitHub Actions to create and approve pull requests*):
 
    | File | What |
    | :--- | :--- |
-   | `foss/THIRD-PARTY-NOTICES.txt` | every library with its licence texts; goes into each wheel and the release |
+   | `foss/THIRD-PARTY-NOTICES.md` | every library with its licence, copyright and licence text; goes into each wheel and the release |
+   | `foss/notices.json` | the same as data |
    | `foss/sbom.cyclonedx.json` | the bill of materials (CycloneDX) |
    | `foss/notice-additions.json` | licences the decisions add beyond what packages declare |
    | `foss/scan.json` | which `Cargo.lock` was scanned |
 
-4. **Release** — CI uses the notices only if `foss/scan.json` names the `Cargo.lock` being built:
+5. **Release** — CI uses the notices only if `foss/scan.json` names the `Cargo.lock` being built:
    after a dependency change, scan again and merge the pull request before tagging.
 
 ## Known working power supplies

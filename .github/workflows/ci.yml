@@ -107,9 +107,9 @@ jobs:
           scanned=$(sed -n 's/.*"cargoLock": *"\([0-9a-f]*\)".*/\1/p' foss/scan.json 2>/dev/null || true)
           echo "Cargo.lock here: $lock; scanned: ${scanned:-none}"
           found=false
-          if [ -f foss/THIRD-PARTY-NOTICES.txt ] && [ "$scanned" = "$lock" ]; then
+          if [ -f foss/THIRD-PARTY-NOTICES.md ] && [ "$scanned" = "$lock" ]; then
             found=true
-            mkdir -p notices && cp foss/THIRD-PARTY-NOTICES.txt notices/
+            mkdir -p notices && cp foss/THIRD-PARTY-NOTICES.md notices/
             echo "Third-party notices: foss/, scanned with this Cargo.lock" >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "found=$found" >> "$GITHUB_OUTPUT"
@@ -188,7 +188,7 @@ jobs:
 
       - name: Check the wheel carries the third-party notices
         if: needs.notices.outputs.found == 'true'
-        run: python -m zipfile -l dist/*.whl | grep -q "ka3005p/THIRD-PARTY-NOTICES.txt"
+        run: python -m zipfile -l dist/*.whl | grep -q "ka3005p/THIRD-PARTY-NOTICES.md"
 
       - name: Install Python wheel
         run: python -m pip install --disable-pip-version-check dist/*.whl
@@ -375,7 +375,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
-          NOTICES: ${{ needs.notices.outputs.found == 'true' && 'notices/THIRD-PARTY-NOTICES.txt' || '' }}
+          NOTICES: ${{ needs.notices.outputs.found == 'true' && 'notices/THIRD-PARTY-NOTICES.md' || '' }}
         run: |
           python3 scripts/make_release_page.py --in in --out release \
             --version "$VERSION" --repo "$GITHUB_REPOSITORY" ${TAG:+--tag "$TAG"} \
