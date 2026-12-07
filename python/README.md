@@ -12,11 +12,28 @@ Make sure you have Python 3.8 or higher installed. You can install the library f
 pip install psuctl
 ```
 
-Note:
-If you are using Linux, you may need to add users to the dialout group or adjust the permissions of the serial interfaces that are needed to communicate with the power supply.
+## Troubleshooting
 
-To add a user to the dialout group, you can use the following command: 
-`sudo usermod -a -G dialout username`(please remember that logging out and logging back in may be required for the changes to take effect).
+**Linux: `Permission denied` when opening the port.** `list_power_supplies()` finds the supply,
+but `PowerSupply(...)` fails: your user may not open the serial device. It belongs to the group
+`dialout` (on some systems `uucp`; `ls -l /dev/ttyACM0` shows it). Add yourself once:
+```bash
+sudo usermod -aG dialout "$USER"
+```
+Then **log out and log in again, or restart** — the new group counts only for new logins; until
+then the error stays. `groups` must list `dialout` afterwards.
+
+**`No module named 'ka3005p'` although `pip install psuctl` ran.** psuctl was installed into a
+different Python than the one that runs your script (system Python vs. a venv, or a venv whose
+`pip` step failed). Use the same interpreter for both and check it:
+```bash
+python3 -m venv ~/psuctl-venv                 # Debian/Ubuntu: needs the package python3-venv
+~/psuctl-venv/bin/python -m pip install psuctl
+~/psuctl-venv/bin/python -m pip show psuctl   # must print "Name: psuctl"
+~/psuctl-venv/bin/python your_script.py
+```
+If `python3 -m venv` printed a warning about `ensurepip`, the venv has no `pip`: install
+`python3-venv` (`sudo apt install python3-venv`), delete the venv folder and create it again.
 
 ## Usage
 

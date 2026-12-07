@@ -126,15 +126,21 @@ and nothing else.
 
 **Linux: permission for the serial port.** The supply appears as a serial device, usually
 `/dev/ttyACM0` (or `/dev/ttyUSB0` with a USB-RS232 adapter). Such devices belong to the group
-`dialout`, and only its members may open them. Without it, psuctl stops with an error such as
-`Permission denied` for the port. Add your user to the group once:
+`dialout`, and only its members may open them. Without it, `psuctl list` still finds the supply
+(it needs no access), but every command that talks to it stops with `Permission denied` and a
+hint on what to do. Add your user to the group once:
 ```bash
 ls -l /dev/ttyACM0                  # shows the group of the device, e.g. "root dialout"
 sudo usermod -aG dialout "$USER"    # -a: add to the group, keep the others
 ```
-Then **log out and in again** (or reboot): group changes count only for new logins.
-`groups` must now list `dialout`. On Arch Linux and some others the group is called `uucp`;
-use the group that `ls -l` shows. No `sudo` is needed to run psuctl itself.
+Then **log out and log in again, or restart**: group changes count only for new logins — until
+then, even after `usermod`, `Permission denied` stays. (`newgrp dialout` gives one terminal the
+group at once.) `groups` must now list `dialout`. On Arch Linux and some others the group is
+called `uucp`; use the group that `ls -l` shows. No `sudo` is needed to run psuctl itself.
+
+**Python: `No module named 'ka3005p'`** although `pip install psuctl` ran — psuctl went into a
+different Python than the one running your script. See
+[python/README.md — Troubleshooting](https://github.com/blessia-blessini/psuctl/blob/dev/python/README.md#troubleshooting).
 
 ## Building
 ```bash
