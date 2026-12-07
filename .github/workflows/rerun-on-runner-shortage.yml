@@ -1,0 +1,72 @@
+# LEGAL NOTE:
+# Copyright (C) 2026 Blessia Blessini, owner of blessini.com
+# email: blessia AT blessini.com
+#
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# This program is licenced under your choice of either
+#   the MIT License (file LICENSE), or
+#   the Apache License, Version 2.0 (file LICENSE-APACHE,
+#     https://www.apache.org/licenses/LICENSE-2.0)
+# Both licence files are in the root folder of the repository.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+# END OF NOTE
+
+# Re-runs the failed jobs of a CI run when GitHub could not provide a runner
+# for them (annotation "The job was not acquired by Runner ..."; seen with
+# Apple Silicon macOS runners). Real failures are never re-run: if any failed
+# job has another cause, nothing happens. At most 2 re-runs per CI run.
+#
+# GitHub starts workflow_run workflows only from the default branch, so this
+# works once the file is on dev. No code is checked out; only run and job ids
+# from GitHub are used.
+
+name: Re-run CI after a runner shortage
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  rerun:
+    name: Runner shortage? Re-run the failed jobs
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write    # list the jobs and start the re-run
+      checks: read      # read the jobs' annotations
+    steps:
+      - name: Check the cause and re-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          SHORTAGE="not acquired by Runner"
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
+                     --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "\(.id)\t\(.name)"')
+          if [ -z "$failed" ]; then
+            echo "### No failed or cancelled job in run $RUN attempt $ATTEMPT" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          short=0; other=0
+          while IFS=$'\t' read -r id name; do
+            if gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message' | grep -qF "$SHORTAGE"; then
+              echo "runner shortage: $name"; short=$((short + 1))
+            else
+              echo "other cause:     $name"; other=$((other + 1))
+            fi
+          done <<< "$failed"
+          if [ "$other" -gt 0 ] || [ "$short" -eq 0 ]; then
+            echo "### Not re-run: $other job(s) failed for another reason, $short for a runner shortage" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh run rerun "$RUN" --failed -R "$GITHUB_REPOSITORY"
+          echo "### Re-run started for $short job(s) without a runner (run $RUN, attempt $((ATTEMPT + 1)))" | tee -a "$GITHUB_STEP_SUMMARY"

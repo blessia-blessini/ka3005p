@@ -1,11 +1,13 @@
 # LEGAL NOTE:
-# Copyright (C) 2026 Owner of blessini.com (a.k.a Blessia)
+# Copyright (C) 2026 Blessia Blessini, owner of blessini.com
 # email: blessia AT blessini.com
 #
-# This program is licenced under the
-#   Apache License Version 2.0, January 2004
-#     http://www.apache.org/licenses/
-#   Licence can be found in the root folder of the repository
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# This program is licenced under your choice of either
+#   the MIT License (file LICENSE), or
+#   the Apache License, Version 2.0 (file LICENSE-APACHE,
+#     https://www.apache.org/licenses/LICENSE-2.0)
+# Both licence files are in the root folder of the repository.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -17,6 +19,16 @@
 # then one package with a download page (DOWNLOADS.md). On a tag push the package
 # is published as a GitHub Release, with that page as the release text.
 #
+# Third-party notices (job "notices"): the committed foss/ files, kept up to date by
+# the workflow "FOSS scan" (it opens a pull request into dev when they change); they
+# go into the wheels and the release. A tag whose Cargo.lock was not scanned fails.
+#
+# Publishing (only for a tag "v<Cargo.toml version>", e.g. v0.7.51), in this order:
+#   crates.io  psuctl   - after the drop-in test; waits for approval (environment crates-io)
+#   TestPyPI   psuctl   - rehearsal; then pip install from it on 8 runner/Python pairs
+#   PyPI       psuctl   - waits for approval (environment pypi); then the same pip test
+# Each publish is followed by a test of what was published.
+#
 # The smoke test runs WITHOUT hardware here (no power supply on hosted runners).
 # With a supply on your bench, run it locally with --device, see README.md
 # "Smoke tests".
@@ -26,7 +38,7 @@ name: CI
 on:
   push:
     branches: [master, main]
-    tags: ["*"]             # any tag publishes a release named after the tag
+    tags: ["*"]             # any tag makes a GitHub Release; only v<version> publishes packages
   pull_request:
   workflow_dispatch:        # manual run from the Actions tab, on any branch
 
@@ -40,7 +52,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   MATURIN_SPEC: "maturin>=1.5,<2.0"   # same range as pyproject.toml [build-system]
-  PYTHON_VERSION: "3.12"
+  PYTHON_VERSION: "3.12"              # builds the abi3 wheels (Python >= 3.8)
 
 defaults:
   run:
@@ -52,9 +64,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install libudev (serialport crate)
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
 
       - uses: actions/setup-python@v7
         with:
@@ -68,24 +77,65 @@ jobs:
         run: cargo fmt --all --check
 
       - name: cargo clippy (CLI + library)
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: cargo clippy (with Python module)
-        run: cargo clippy --all-targets --features python_module -- -D warnings
+        run: cargo clippy --locked --all-targets --features python_module -- -D warnings
 
       - name: Unit tests of the scripts (smoke test, release page)
         run: python -m unittest discover -s scripts -p "test_*.py" -v
 
+  # Third-party licences of everything compiled into psuctl: the committed foss/
+  # files, brought to dev by the FOSS scan's pull request (foss-scan.yml, job
+  # notices-to-dev). foss/scan.json names the Cargo.lock that was scanned; the
+  # notices count only if it is the Cargo.lock built here (same dependencies). On a
+  # tag a missing or outdated scan stops the run; otherwise only a warning.
+  notices:
+    name: third-party notices (foss/, scanned with this Cargo.lock?)
+    runs-on: ubuntu-24.04
+    outputs:
+      found: ${{ steps.check.outputs.found }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: foss/ scanned with this Cargo.lock?
+        id: check
+        run: |
+          lock=$(git rev-parse HEAD:Cargo.lock)      # git hash of the file, not of the commit
+          scanned=$(sed -n 's/.*"cargoLock": *"\([0-9a-f]*\)".*/\1/p' foss/scan.json 2>/dev/null || true)
+          echo "Cargo.lock here: $lock; scanned: ${scanned:-none}"
+          found=false
+          if [ -f foss/THIRD-PARTY-NOTICES.txt ] && [ "$scanned" = "$lock" ]; then
+            found=true
+            mkdir -p notices && cp foss/THIRD-PARTY-NOTICES.txt notices/
+            echo "Third-party notices: foss/, scanned with this Cargo.lock" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+          if [ "$found" != true ]; then
+            msg="foss/ is missing or was scanned with another Cargo.lock: run the workflow 'FOSS scan' and merge its pull request into dev"
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then echo "::error::$msg"; exit 1; fi
+            echo "::warning::$msg; wheels and package carry no third-party notices"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: steps.check.outputs.found == 'true'
+        with:
+          name: third-party-notices
+          path: notices/
+          if-no-files-found: error
+          retention-days: 14
+
   build-test:
     name: build + smoke test (${{ matrix.name }})
-    needs: lint
+    needs: [lint, notices]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-x64,     runner: ubuntu-24.04,     target: x86_64-unknown-linux-gnu }
-          - { name: linux-arm64,   runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          # Linux on 22.04: its glibc 2.35 is the oldest the binaries and wheels need
+          - { name: linux-x64,     runner: ubuntu-22.04,     target: x86_64-unknown-linux-gnu }
+          - { name: linux-arm64,   runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
           - { name: windows-x64,   runner: windows-latest,   target: x86_64-pc-windows-msvc }
           - { name: windows-arm64, runner: windows-11-arm,   target: aarch64-pc-windows-msvc }
           - { name: macos-x64,     runner: macos-15-intel,   target: x86_64-apple-darwin }
@@ -94,10 +144,6 @@ jobs:
       EXE: ${{ startsWith(matrix.runner, 'windows') && '.exe' || '' }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install libudev (serialport crate)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
 
       - uses: actions/setup-python@v7
         with:
@@ -114,35 +160,49 @@ jobs:
 
       - name: Unit tests
         run: |
-          cargo test --target ${{ matrix.target }} --all-targets
-          cargo test --target ${{ matrix.target }} --doc
+          cargo test --locked --target ${{ matrix.target }} --all-targets
+          cargo test --locked --target ${{ matrix.target }} --doc
 
-      - name: Build CLI (release)
-        run: cargo build --release --target ${{ matrix.target }}
+      - name: Build CLI (release; both commands, ka3005p and psuctl)
+        run: cargo build --locked --release --target ${{ matrix.target }}
+
+      # Into the Python package folder, so maturin packs it into the wheel. Not in
+      # .gitignore on purpose: maturin leaves out files that .gitignore lists.
+      - name: Third-party notices into the Python package
+        if: needs.notices.outputs.found == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: third-party-notices
+          path: python/ka3005p
 
       - name: Build Python wheel
-        # auditwheel warn: on Linux the module links libudev, which manylinux does
-        # not allow. The release ships these linux_* wheels as they are; they need
-        # a recent glibc and libudev, as DOWNLOADS.md says (make_release_page.py).
+        # auditwheel check: on Linux, fail if the module links a library outside the
+        # manylinux set (libudev did, until serialport lost its default features).
         run: |
           python -m pip install --disable-pip-version-check "$MATURIN_SPEC"
-          maturin build --release --target ${{ matrix.target }} --out dist --auditwheel warn
+          maturin build --locked --release --target ${{ matrix.target }} --out dist --auditwheel check
+
+      - name: Check the wheel carries the third-party notices
+        if: needs.notices.outputs.found == 'true'
+        run: python -m zipfile -l dist/*.whl | grep -q "ka3005p/THIRD-PARTY-NOTICES.txt"
 
       - name: Install Python wheel
         run: python -m pip install --disable-pip-version-check dist/*.whl
 
-      - name: Smoke test (no hardware)
-        run: python scripts/smoke_test.py --cli "target/${{ matrix.target }}/release/ka3005p$EXE" --python
+      - name: Smoke test (no hardware; both commands and the wheel)
+        run: |
+          python scripts/smoke_test.py --cli "target/${{ matrix.target }}/release/ka3005p$EXE" --python
+          python scripts/smoke_test.py --cli "target/${{ matrix.target }}/release/psuctl$EXE"
 
       - name: Stage artifacts
         run: |
           mkdir -p out
-          cp "target/${{ matrix.target }}/release/ka3005p$EXE" "out/ka3005p-${{ matrix.target }}$EXE"
+          cp "target/${{ matrix.target }}/release/psuctl$EXE" "out/psuctl-${{ matrix.target }}$EXE"
           cp dist/*.whl out/
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ka3005p-${{ matrix.name }}
+          name: psuctl-${{ matrix.name }}
           path: out/
           if-no-files-found: error
           retention-days: 14
@@ -150,24 +210,26 @@ jobs:
   macos-universal:
     name: macOS universal binary (x64 + arm64)
     needs: build-test
-    # Apple Silicon: the smoke test runs the arm64 slice; the x64 slice was already
-    # smoke-tested natively in the macos-x64 leg, and lipo verifies both are present.
-    runs-on: macos-15
+    # Intel on purpose: lipo needs no Apple Silicon, and Apple Silicon runners are the
+    # ones GitHub sometimes cannot provide (job "not acquired by Runner"). The smoke
+    # test runs the x64 slice; the arm64 slice is the very binary smoke-tested in the
+    # macos-arm64 leg, and lipo verifies both slices are present.
+    runs-on: macos-15-intel
     env:
-      UNIVERSAL: ka3005p-universal-apple-darwin   # file name expected by make_release_page.py
+      UNIVERSAL: psuctl-universal-apple-darwin   # file name expected by make_release_page.py
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: ka3005p-macos-*
+          pattern: psuctl-macos-*
           path: in
           merge-multiple: true
 
       - name: Combine with lipo
         run: |
           lipo -create -output "$UNIVERSAL" \
-            in/ka3005p-x86_64-apple-darwin in/ka3005p-aarch64-apple-darwin
+            in/psuctl-x86_64-apple-darwin in/psuctl-aarch64-apple-darwin
           chmod +x "$UNIVERSAL"
           lipo -info "$UNIVERSAL"
           lipo "$UNIVERSAL" -verify_arch x86_64 arm64
@@ -181,52 +243,130 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ka3005p-macos-universal
+          name: psuctl-macos-universal
           path: ${{ env.UNIVERSAL }}
           if-no-files-found: error
           retention-days: 14
 
+  sdist:
+    name: Python source package (sdist), built and installed
+    needs: lint
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+
+      - name: Build sdist
+        run: |
+          python -m pip install --disable-pip-version-check "$MATURIN_SPEC"
+          maturin sdist --out sdist
+
+      - name: Install from the sdist (compiles it) and smoke test the module
+        run: |
+          python -m pip install --disable-pip-version-check sdist/*.tar.gz
+          python scripts/smoke_test.py --python
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: psuctl-sdist
+          path: sdist/
+          if-no-files-found: error
+          retention-days: 14
+
+  crate-dropin:
+    name: crate package + drop-in test (code for upstream ka3005p 0.7.0)
+    needs: lint
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+
+      - name: Package the crate as crates.io would get it (and build it)
+        run: cargo publish --locked --dry-run
+
+      # psuctl first, while libudev is NOT installed: proves it needs no system library
+      - name: Drop-in test against the packaged psuctl, renamed to ka3005p (no libudev)
+        working-directory: dropin-test
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' ../Cargo.toml | head -n 1)
+          cargo add psuctl --rename ka3005p --path "../target/package/psuctl-$version"
+          cargo run
+          if grep -q 'name = "libudev' Cargo.lock; then echo "::error::psuctl pulls in libudev"; exit 1; fi
+          git checkout -- Cargo.toml && rm -rf Cargo.lock target
+
+      - name: Install libudev (upstream ka3005p 0.7.0 needs it on Linux)
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
+
+      - name: Drop-in test against upstream ka3005p 0.7.0 (proves the test code is upstream code)
+        working-directory: dropin-test
+        run: |
+          cargo add ka3005p@=0.7.0
+          cargo run
+
   package:
     name: package + download page
-    needs: [build-test, macos-universal]
+    needs: [notices, build-test, macos-universal]
     runs-on: ubuntu-24.04
     permissions:
       contents: write       # only the release step needs it, on tag pushes
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: ka3005p-*
+          pattern: psuctl-*
           path: in
           merge-multiple: true
 
       # The tag decides WHAT is released and names the release; it need not equal the
       # Cargo.toml version (maintainer's decision, 2026-12-03). File names, wheels and
-      # `ka3005p --version` keep the Cargo.toml version.
+      # `psuctl --version` keep the Cargo.toml version. Packages are published only
+      # when the tag is exactly v<version>, so a stray tag never reaches crates.io or PyPI.
       - name: Version from Cargo.toml, tag from the push
         id: version
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           test -n "$version" || { echo "::error::no version in Cargo.toml"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          publish=false
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+            tag=${GITHUB_REF#refs/tags/}
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            [[ "$tag" == "v$version" ]] && publish=true
           fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "version $version, publish packages: $publish"
+
+      - uses: actions/download-artifact@v8
+        if: needs.notices.outputs.found == 'true'
+        with:
+          name: third-party-notices
+          path: notices
 
       - name: Collect files and write DOWNLOADS.md
         env:
           VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
+          NOTICES: ${{ needs.notices.outputs.found == 'true' && 'notices/THIRD-PARTY-NOTICES.txt' || '' }}
         run: |
           python3 scripts/make_release_page.py --in in --out release \
-            --version "$VERSION" --repo "$GITHUB_REPOSITORY" ${TAG:+--tag "$TAG"}
+            --version "$VERSION" --repo "$GITHUB_REPOSITORY" ${TAG:+--tag "$TAG"} \
+            ${NOTICES:+--notices "$NOTICES"}
           ls -l release
           cat release/DOWNLOADS.md >> "$GITHUB_STEP_SUMMARY"   # the page, on this run's summary
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ka3005p-${{ steps.version.outputs.version }}-all-platforms
+          name: release-all-platforms
           path: release/
           if-no-files-found: error
           retention-days: 14
@@ -242,5 +382,169 @@ jobs:
             gh release edit "$TAG" --notes-file release/DOWNLOADS.md
           else
             gh release create "$TAG" release/* --verify-tag \
-              --title "ka3005p $TAG" --notes-file release/DOWNLOADS.md
+              --title "psuctl $TAG" --notes-file release/DOWNLOADS.md
           fi
+
+  # ---- crates.io ----------------------------------------------------------------
+  crate-publish:
+    name: publish crate psuctl to crates.io
+    needs: [package, crate-dropin, sdist]
+    if: needs.package.outputs.publish == 'true'
+    runs-on: ubuntu-22.04
+    environment: crates-io  # repo Settings -> Environments: required reviewer = approval click
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+
+      # The first version needs an API token (repository secret, set by the maintainer).
+      # Afterwards: switch to crates.io Trusted Publishing and delete the token.
+      - name: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --locked
+
+  crate-verify:
+    name: drop-in test against psuctl from crates.io
+    needs: [package, crate-publish]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+
+      - name: cargo add psuctl from crates.io (retries while the index updates), run
+        working-directory: dropin-test
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          for i in $(seq 1 10); do
+            cargo add "psuctl@=$VERSION" --rename ka3005p && break
+            echo "psuctl $VERSION not in the index yet, retry $i/10 in 30 s"; sleep 30
+          done
+          grep -q "psuctl" Cargo.toml || { echo "::error::psuctl $VERSION not found on crates.io"; exit 1; }
+          cargo run
+
+  # ---- PyPI ---------------------------------------------------------------------
+  testpypi-publish:
+    name: publish psuctl to TestPyPI (rehearsal)
+    needs: [package, sdist, crate-verify]
+    runs-on: ubuntu-24.04
+    environment: testpypi   # Trusted Publishing: no token; see README "Releasing"
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-all-platforms
+          path: release
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: psuctl-sdist
+          path: dist
+
+      - name: Wheels and sdist into dist/
+        run: |
+          cp release/*.whl dist/
+          ls -l dist
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist/
+
+  testpypi-install:
+    name: pip install from TestPyPI (${{ matrix.runner }}, Python ${{ matrix.python }})
+    needs: [package, testpypi-publish]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:   # oldest and newest Python; same list in pypi-install
+        include:
+          - { runner: ubuntu-22.04,     python: "3.8" }
+          - { runner: ubuntu-22.04,     python: "3.x" }
+          - { runner: ubuntu-22.04-arm, python: "3.x" }
+          - { runner: windows-latest,   python: "3.8" }
+          - { runner: windows-latest,   python: "3.x" }
+          - { runner: windows-11-arm,   python: "3.x" }
+          - { runner: macos-15-intel,   python: "3.8" }
+          - { runner: macos-15,         python: "3.x" }
+    steps:
+      - uses: actions/checkout@v7     # for scripts/smoke_test.py and the Cargo.toml version
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: pip install psuctl (retries while the index updates), smoke test the module
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          for i in $(seq 1 10); do
+            python -m pip install --disable-pip-version-check --no-cache-dir --index-url https://test.pypi.org/simple/ "psuctl==$VERSION" && ok=1 && break
+            echo "psuctl $VERSION not installable yet, retry $i/10 in 30 s"; sleep 30
+          done
+          test -n "$ok" || { echo "::error::pip install psuctl==$VERSION failed"; exit 1; }
+          python scripts/smoke_test.py --python
+
+  pypi-publish:
+    name: publish psuctl to PyPI
+    needs: [package, sdist, testpypi-install]
+    runs-on: ubuntu-24.04
+    environment: pypi       # required reviewer = approval click; Trusted Publishing
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-all-platforms
+          path: release
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: psuctl-sdist
+          path: dist
+
+      - name: Wheels and sdist into dist/
+        run: |
+          cp release/*.whl dist/
+          ls -l dist
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+
+  pypi-install:
+    name: pip install from PyPI (${{ matrix.runner }}, Python ${{ matrix.python }})
+    needs: [package, pypi-publish]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:   # same list as testpypi-install
+        include:
+          - { runner: ubuntu-22.04,     python: "3.8" }
+          - { runner: ubuntu-22.04,     python: "3.x" }
+          - { runner: ubuntu-22.04-arm, python: "3.x" }
+          - { runner: windows-latest,   python: "3.8" }
+          - { runner: windows-latest,   python: "3.x" }
+          - { runner: windows-11-arm,   python: "3.x" }
+          - { runner: macos-15-intel,   python: "3.8" }
+          - { runner: macos-15,         python: "3.x" }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: pip install psuctl (retries while the index updates), smoke test the module
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          for i in $(seq 1 10); do
+            python -m pip install --disable-pip-version-check --no-cache-dir "psuctl==$VERSION" && ok=1 && break
+            echo "psuctl $VERSION not installable yet, retry $i/10 in 30 s"; sleep 30
+          done
+          test -n "$ok" || { echo "::error::pip install psuctl==$VERSION failed"; exit 1; }
+          python scripts/smoke_test.py --python

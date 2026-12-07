@@ -1,11 +1,15 @@
-# KA3005P Python Library
-This Python library provides a high-level interface to control Korad, Tenma, RS, Velleman, Stamos, and other compatible power supplies via their serial interface. It is built on top of a Rust library [ka3005p](https://crates.io/crates/ka3005p).
+# psuctl - KA3005P Python Library
+This Python library provides a high-level interface to control Korad, Tenma, RS, Velleman, Stamos, and other compatible power supplies via their serial interface. It is built on top of the Rust library [psuctl](https://crates.io/crates/psuctl).
+
+`psuctl` is a drop-in replacement for the `ka3005p` package: the module is still imported as
+`ka3005p`. Install only one of the two, as both provide that module.
+Source and fork notes: https://github.com/blessia-blessini/psuctl
 
 ## Installation
 Make sure you have Python 3.8 or higher installed. You can install the library from PyPI by running the following command in your terminal:
 
 ```bash
-pip install ka3005p
+pip install psuctl
 ```
 
 Note:
@@ -61,8 +65,8 @@ On Windows (MSVC Rust toolchain) you also need the Visual Studio Build Tools wit
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/blessia-blessini/ka3005p.git
-   cd ka3005p
+   git clone https://github.com/blessia-blessini/psuctl.git
+   cd psuctl
    ```
 
 2. Create a virtual environment (venv) in the repository and activate it.
@@ -111,12 +115,12 @@ On Windows (MSVC Rust toolchain) you also need the Visual Studio Build Tools wit
    The wheel lands in `target/wheels/`. Install it in the other environment.
    On Linux / macOS the shell expands the `*`:
    ```bash
-   python -m pip install target/wheels/ka3005p-*.whl
+   python -m pip install target/wheels/psuctl-*.whl
    ```
    Windows PowerShell does not expand `*` for programs such as `python`, so let
    PowerShell resolve the file name first (or type it out):
    ```powershell
-   python -m pip install (Get-ChildItem target\wheels\ka3005p-*.whl).FullName
+   python -m pip install (Get-ChildItem target\wheels\psuctl-*.whl).FullName
    ```
    If `target/wheels/` holds more than one wheel, give the exact file name.
 

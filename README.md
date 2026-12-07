@@ -1,11 +1,21 @@
-[![CI](https://github.com/blessia-blessini/ka3005p/actions/workflows/ci.yml/badge.svg)](https://github.com/blessia-blessini/ka3005p/actions/workflows/ci.yml)
-[![Crates.io](https://img.shields.io/crates/v/ka3005p.svg)](https://crates.io/crates/ka3005p)
-[![documentation](https://docs.rs/ka3005p/badge.svg)](https://docs.rs/ka3005p)
-![Crates.io](https://img.shields.io/crates/d/ka3005p)
-![GitHub](https://img.shields.io/github/license/blessia-blessini/ka3005p)
+[![CI](https://github.com/blessia-blessini/psuctl/actions/workflows/ci.yml/badge.svg)](https://github.com/blessia-blessini/psuctl/actions/workflows/ci.yml)
+[![Crates.io](https://img.shields.io/crates/v/psuctl.svg)](https://crates.io/crates/psuctl)
+[![PyPI](https://img.shields.io/pypi/v/psuctl.svg)](https://pypi.org/project/psuctl/)
+[![documentation](https://docs.rs/psuctl/badge.svg)](https://docs.rs/psuctl)
+![GitHub](https://img.shields.io/github/license/blessia-blessini/psuctl)
 
-# KA3005P
+# psuctl (formerly KA3005P)
 Command line tool to control power supplies created by Korad, Tenma, RS, Velleman, Stamos, (and other clones) via their serial interface.
+
+Published as **`psuctl`** — a drop-in replacement for `ka3005p` 0.7:
+
+| | Upstream `ka3005p` 0.7 | This fork, `psuctl` |
+| :--- | :--- | :--- |
+| Command line | `ka3005p status` | `psuctl status` — and `ka3005p status` still works |
+| Rust | `ka3005p = "0.7"` | `ka3005p = { package = "psuctl", version = "0.7.51" }` — your `use ka3005p::…` stays |
+| Python | `pip install ka3005p` | `pip install psuctl` — your `import ka3005p` stays |
+
+Install only one of the two Python packages: both provide the module `ka3005p`.
 
 > **About this fork.** This repository is a fork of
 > [Nicoretti/ka3005p](https://github.com/Nicoretti/ka3005p), branched at its release `0.7.0`
@@ -16,88 +26,136 @@ Command line tool to control power supplies created by Korad, Tenma, RS, Vellema
 > and are used here only to name the power supplies this tool works with.
 
 <p align="center">
-    <img src='TenmaPSU.jpg' width="75%" height="75%">
+    <img src=KA3005P.png width="50%" height="50%">
 </p>
 
-
 ## Usage
-Example (Getting Help):
+
+Connect the supply by USB (or RS232) and switch it on. Every command finds the supply by itself;
+with several supplies, or an RS232 adapter, name the port with `-d`.
+`psuctl` and `ka3005p` are the same program: use either name.
+
+```text
+> psuctl --help
+Usage: psuctl [OPTIONS] <COMMAND>
+
+Commands:
+  power        Turns on or off the ouput of the power supply
+  status       Return status inforation about the power spply
+  voltage      Set the voltage of the ouput or config
+  current      Set the current of the ouput or config
+  save         Saves current pannel settings to specified config
+  load         Loads config settings of specified no
+  ocp          Enable/Disable over current protection
+  ovp          Enable/Disable over voltage protection
+  beep         Enable/Disable Beep
+  list         list possible power supply devices
+  interactive  Read commands from stdin and execute them
+  help         Print this message or the help of the given subcommand(s)
+
+Options:
+  -d, --device <DEVICE>  Manually select power supply serial device
+  -h, --help             Print help
+  -V, --version          Print version
+```
+(The texts are upstream's, kept word for word so that scripts and habits keep working.)
+
+**Everyday commands**
+
 ```bash
-> ka3005p -h
-ka3005p 0.2.2
-Controls a KA3005P bench power supply through its serial interface
-
-USAGE:
-    ka3005p [OPTIONS] <SUBCOMMAND>
-
-FLAGS:
-    -h, --help       Prints help information
-    -V, --version    Prints version information
-
-OPTIONS:
-    -d, --device <device>    Manually select power supply serial device
-
-SUBCOMMANDS:
-    beep           Enable/Disable Beep
-    current        Set the current of the ouput or config
-    help           Prints this message or the help of the given subcommand(s)
-    interactive    Read commands from stdin and execute them
-    list           list possible power supply devices
-    load           Loads config settings of specified no
-    ocp            Enable/Disable over current protection
-    ovp            Enable/Disable over voltage protection
-    power          Turns on or off the ouput of the power supply
-    save           Saves current pannel settings to specified config
-    status         Return status inforation about the power spply
-    voltage        Set the voltage of the ouput or config
+psuctl list                    # supplies found by their USB id, e.g. ["COM5"] or ["/dev/ttyACM0"]
+psuctl list --verbose          # every serial port, also RS232 adapters
+psuctl status                  # measured and set values, mode, output state (example below)
+psuctl voltage 5.0             # voltage setpoint, volts
+psuctl current 0.5             # current limit, amperes
+psuctl power on                # output on (and: power off)
+psuctl ovp on                  # over-voltage protection on/off (ocp: over-current)
+psuctl save 1                  # store the panel settings in memory 1..5 (load 1: recall)
+psuctl -d COM5 status          # a port by hand (Linux: -d /dev/ttyACM0)
+psuctl voltage --help          # help for one command
 ```
 
-```bash
-# Get the current status of the power supply. Note the power supply is automatically detected
-> ka3005p status
-Voltage: 12.00, Current: 0.304, Channel1: CV, Channel2: CV, Lock: Off, Beep: On, Output: On
+`status` prints the measured values and, in brackets, the setpoints:
 
-> ka3005p power off
-> ka3005p status
-Voltage: 12.00, Current: 0.305, Channel1: CV, Channel2: CV, Lock: Off, Beep: On, Output: Off
-
-> ka3005p voltage 12.1
-> ka3005p status
-Voltage: 12.10, Current: 0.303, Channel1: CV, Channel2: CV, Lock: Off, Beep: On, Output: Off
-
-# If you need to manually specify the power supply e.g. If you have multiple plugged in
-> ka3005p -d /dev/ttyUSB0 status
-Voltage: 12.10, Current: 0.302, Channel1: CV, Channel2: CV, Lock: Off, Beep: On, Output: Off
+```text
+Voltage:  5.00 ( 5.00), Current: 0.000 (0.500), CH1: Cv, CH2: Cv Lock: Unlocked, Beep: On, Output: Off
 ```
+`Cv` / `Cc`: the supply regulates the voltage (constant voltage) or limits the current
+(constant current). Exit code 0 means done; 1 means an error (for example no supply found),
+with the message on stderr; 2 means wrong usage.
+
+**From Python** (`pip install psuctl`; the module is `ka3005p`, as upstream):
+
+```python
+from ka3005p import PowerSupply
+
+print(PowerSupply.list_power_supplies())   # e.g. ['COM5']
+ps = PowerSupply()                         # first supply found; or PowerSupply("COM5")
+ps.voltage = 5.0
+ps.current = 0.5
+ps.enable()                                # output on; ps.disable() switches it off
+print(ps.status)
+```
+A `PowerSupply` may be used only from the thread that created it. More:
+[python/README.md](python/README.md).
+
+**From Rust** (`ka3005p = { package = "psuctl", version = "0.7.51" }`):
+
+```rust
+use ka3005p::{find_serial_port, Command, Switch};
+
+fn main() -> anyhow::Result<()> {
+    let mut psu = find_serial_port()?;          // or ka3005p::Ka3005p::new("COM5")?
+    psu.execute(Command::Voltage(5.0))?;
+    psu.execute(Command::Current(0.5))?;
+    psu.execute(Command::Power(Switch::On))?;
+    println!("{}", psu.status()?);
+    Ok(())
+}
+```
+API documentation: [docs.rs/psuctl](https://docs.rs/psuctl).
 
 ## Installation
-1. Grab the latest binaries from the [latest release](../../releases/latest)
-2. Run the binary!
-3. Optionally copy to your bin folder for system wide access
+- **Download:** the [latest release](../../releases/latest) has the CLI for Windows, macOS and
+  Linux (x64 and arm64) and a page that says which file you need.
+- **With Rust:** `cargo install psuctl` installs both commands, `psuctl` and `ka3005p`.
+- **Python:** `pip install psuctl` (Python 3.8 or newer), then `import ka3005p`.
+
+Linux: the binaries and wheels need glibc 2.35 or newer (Ubuntu 22.04, Debian 12 or newer)
+and nothing else.
+
+**Linux: permission for the serial port.** The supply appears as a serial device, usually
+`/dev/ttyACM0` (or `/dev/ttyUSB0` with a USB-RS232 adapter). Such devices belong to the group
+`dialout`, and only its members may open them. Without it, psuctl stops with an error such as
+`Permission denied` for the port. Add your user to the group once:
 ```bash
-mv ka3005p-x86_64-unknown-linux-musl /usr/bin/ka3005p
+ls -l /dev/ttyACM0                  # shows the group of the device, e.g. "root dialout"
+sudo usermod -aG dialout "$USER"    # -a: add to the group, keep the others
 ```
+Then **log out and in again** (or reboot): group changes count only for new logins.
+`groups` must now list `dialout`. On Arch Linux and some others the group is called `uucp`;
+use the group that `ls -l` shows. No `sudo` is needed to run psuctl itself.
+
 ## Building
-Building of the musl versions should be as simple as
 ```bash
-git clone https://github.com/blessia-blessini/ka3005p.git
-cd ka3005p
-cargo build --release --target x86_64-unknown-linux-musl
+git clone https://github.com/blessia-blessini/psuctl.git
+cd psuctl
+cargo build --release
 ```
-
-If you wish to build the gnu versions you will need to download the libudev dependency. 
-```bash
-sudo apt install libudev-dev
-```
-
-On Windows, `cargo build --release` (MSVC toolchain) builds `target\release\ka3005p.exe`;
-no extra dependency is needed.
+This builds `target/release/psuctl` and `target/release/ka3005p` (`.exe` on Windows), the same
+program under both names. No system library is needed: on Linux the supply is detected
+through `/sys/class/tty`, without libudev.
 
 ## Python bindings
 The Python module is built from this repository with [maturin](https://www.maturin.rs)
 inside a **virtual environment (venv)** in `.venv/`: maturin and the module are installed
 into the venv only, never into the system Python. Step-by-step instructions for
 Windows and Linux: [python/README.md — Building from Source](python/README.md#building-from-source).
+
+The code is `src/py_module.rs`, behind the Cargo feature `python_module` (as upstream). maturin
+builds the wheel from the small crate `python-module/`, which only switches that feature on; it
+is not published, but being part of the Cargo workspace it lets tools that ignore optional
+features (the FOSS scan) see pyo3 and everything else compiled into the wheel.
 
 ## Smoke tests
 `scripts/smoke_test.py` (Python 3.8+, standard library only) runs elementary checks
@@ -110,6 +168,8 @@ exit code 1 and no panic for a missing device; with `--python` also import,
 ```bash
 cargo build --release
 python scripts/smoke_test.py --cli target/release/ka3005p --python      # Windows: ka3005p.exe
+python scripts/smoke_test.py --cli target/release/psuctl                # the second name
+python scripts/smoke_test.py --python                                   # only the installed module
 ```
 
 **With hardware** — add `--device <port>` (e.g. `COM5`, `/dev/ttyACM0`; `ka3005p list` shows it).
@@ -128,41 +188,96 @@ The last line says whether hardware was tested: `hardware: RUN on <port>` or
 `.github/workflows/ci.yml` runs on pushes to `master`/`main`, on pull requests and on demand
 (Actions tab, *Run workflow*):
 
-1. **lint** — `cargo fmt --check`, `cargo clippy -D warnings` (with and without the Python module).
+1. **lint** — `cargo fmt --check`, `cargo clippy -D warnings` (whole workspace, and with the Python
+   module), unit tests of the scripts.
+   **notices** — takes `foss/THIRD-PARTY-NOTICES.txt` if `foss/scan.json` names this `Cargo.lock`
+   (see *Third-party licences* below); on a tag a missing or outdated scan stops the run.
 2. **build + smoke test** — on native GitHub-hosted runners, each with unit tests, release CLI,
-   Python wheel, wheel install and the smoke test **without hardware**:
+   Python wheel (with the third-party notices inside), wheel install and the smoke test
+   **without hardware**:
 
    | | x64 (AMD64) | arm64 |
    | :--- | :--- | :--- |
-   | Linux | `ubuntu-24.04` | `ubuntu-24.04-arm` |
+   | Linux | `ubuntu-22.04` | `ubuntu-22.04-arm` |
    | Windows | `windows-latest` | `windows-11-arm` |
    | macOS | `macos-15-intel` | `macos-15` (Apple Silicon) |
 
 3. **macOS universal** — combines both macOS CLI builds with `lipo` into one binary for
    x64 + arm64 and smoke-tests it.
 4. **package** — `scripts/make_release_page.py` gives the files user-facing names
-   (`ka3005p-<version>-windows-x64.exe`, `…-macos-universal`, …), writes `SHA256SUMS.txt`
+   (`psuctl-<version>-windows-x64.exe`, `…-macos-universal`, …), writes `SHA256SUMS.txt`
    and **`DOWNLOADS.md`**: one page with a "which file do I need" table and install / usage
    instructions. The page is shown on the run's summary page, and everything is uploaded as
-   one artifact `ka3005p-<version>-all-platforms` (kept 14 days).
+   one artifact `release-all-platforms` (kept 14 days).
+5. **sdist** — the Python source package, built, installed (compiles it) and smoke-tested.
+6. **crate-dropin** — `cargo publish --dry-run`, then `dropin-test/`, a program written for
+   upstream `ka3005p` 0.7.0, runs unchanged against upstream and against the packaged `psuctl`.
 
-**Releasing:** push a tag — any tag; it decides what is released and names the release.
-The package job then creates the GitHub Release with all files and uses `DOWNLOADS.md` as
-the release text. The file names, the wheels and `ka3005p --version` carry the version from
-`Cargo.toml`, which need not equal the tag.
+**Releasing:** push a tag. Any tag makes a GitHub Release with all files and `DOWNLOADS.md`
+as its text. Only the tag **`v<version>`** (the version in `Cargo.toml`) also publishes the
+packages, in this order, each followed by a test of what was published:
+
+| Job | Publishes / tests | Waits for |
+| :--- | :--- | :--- |
+| crate-publish | `psuctl` on crates.io | approval (environment `crates-io`) |
+| crate-verify | `dropin-test/` against `psuctl` from crates.io | — |
+| testpypi-publish | wheels + sdist on TestPyPI (rehearsal) | — |
+| testpypi-install | `pip install psuctl` from TestPyPI + smoke test, 8 runners, Python 3.8 and newest | — |
+| pypi-publish | wheels + sdist on PyPI | approval (environment `pypi`) |
+| pypi-install | the same pip test from PyPI | — |
 
 ```bash
-git tag 0.8.0 && git push origin 0.8.0
+git tag v0.7.51 && git push origin v0.7.51
 ```
+
+A version on crates.io or PyPI can never be replaced: a mistake needs a new version.
+
+**One-time setup** (repository owner, on the websites; no token is ever written into the repo):
+- GitHub, *Settings → Environments*: create `crates-io` and `pypi` with yourself as
+  *required reviewer*, and `testpypi` without.
+- crates.io: the first version needs an API token as repository secret
+  `CARGO_REGISTRY_TOKEN` (scope *publish-new*, crate `psuctl`). Afterwards set up
+  *Trusted Publishing* for this repository and workflow `ci.yml`, and delete the token.
+- pypi.org and test.pypi.org: add a *pending trusted publisher* for project `psuctl`,
+  this repository, workflow `ci.yml`, environment `pypi` (resp. `testpypi`).
 
 The arm64 Linux and Windows runners are free for public repositories only.
 
+## Third-party licences (FOSS scan)
+
+psuctl's binaries and wheels contain about 100 open-source libraries; their licences ask that
+their notices go with every copy. These come from a scan, never written by hand:
+
+1. **Scan** — Actions → *FOSS scan* → *Run workflow* (`.github/workflows/foss-scan.yml`). It runs
+   [Legattice](https://github.com/blessia-blessini/legattice) (ORT + ScanCode) on the chosen
+   branch: every licence and copyright in psuctl and its dependencies. Earlier results are
+   reused, so a scan after small changes takes minutes. *block on undecided topics*:
+   `low` makes the run fail while any finding is undecided.
+2. **Decide** — findings a tool cannot settle (an unclear licence, a copyleft, text that only
+   looks like a licence) become *open topics*. The maintainer decides each one in a **private**
+   ledger repository (the scan reads it with a read-only deploy key, secrets
+   `LEGATTICE_LEDGER_REPOSITORY` and `LEGATTICE_LEDGER_KEY`); the public outputs carry the
+   outcome, never the reasons or who decided.
+3. **Pull request** — when the scan's results differ from `foss/` on `dev`, the scan opens a
+   pull request into `dev` with only these files changed (needs *Settings → Actions → General
+   → Allow GitHub Actions to create and approve pull requests*):
+
+   | File | What |
+   | :--- | :--- |
+   | `foss/THIRD-PARTY-NOTICES.txt` | every library with its licence texts; goes into each wheel and the release |
+   | `foss/sbom.cyclonedx.json` | the bill of materials (CycloneDX) |
+   | `foss/notice-additions.json` | licences the decisions add beyond what packages declare |
+   | `foss/scan.json` | which `Cargo.lock` was scanned |
+
+4. **Release** — CI uses the notices only if `foss/scan.json` names the `Cargo.lock` being built:
+   after a dependency change, scan again and merge the pull request before tagging.
+
 ## Known working power supplies
 If this tool works for you please add your device to this list:
-* Korad KA3005P
-* Korad KD3005P
-* Tenma 72-2540
-* RS PRO RS6005p
+ * Korad KA3005P
+ * Korad KD3005P
+ * Tenma 72-2540
+ * RS PRO RS6005p
 
 ## Interactive Mode
 Using the interactive mode you can send continues stream of commands to the power supply.
@@ -178,8 +293,11 @@ For more details check out the `ramp.py` script in `scripts/ramp.py`.
 Licensed under either of
 
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
-  http://www.apache.org/licenses/LICENSE-2.0)
+  https://www.apache.org/licenses/LICENSE-2.0)
 
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+- MIT license ([LICENSE](LICENSE) or https://opensource.org/licenses/MIT)
 
 at your option.
+
+Contributing: pull requests need the [Contributor Licence Agreement](CLA.md) (one comment on your
+first pull request). Privacy: psuctl collects no data at all, see [PRIVACY.md](PRIVACY.md).

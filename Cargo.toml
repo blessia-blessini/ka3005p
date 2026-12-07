@@ -1,6 +1,21 @@
+[workspace]
+# python-module/ builds the wheel (see its Cargo.toml); dropin-test/ is its own workspace.
+members = ["python-module"]
+
+[workspace.package]
+# One version for psuctl and its Python module; 0.7.51: versions 0.7.3 to 0.7.50
+# are left free for upstream.
+version = "0.7.51"
+
+[workspace.dependencies]
+# abi3-py38: one wheel per platform serves every Python >= 3.8
+pyo3 = { version = "0.27.1", features = ["abi3-py38"] }
+
 [package]
-name = "ka3005p"
-version = "0.7.2"
+# Published as "psuctl"; the library and the commands keep the name ka3005p, so
+# code and scripts written for upstream ka3005p 0.7 work unchanged (drop-in).
+name = "psuctl"
+version.workspace = true
 authors = [
     "Nicola Coretti <nico.coretti@gmail.com>",
     "Daniel Hartig <daniel-hartig@gmx.de>",
@@ -11,18 +26,23 @@ edition = "2021"
 autobins = false
 license = "MIT OR Apache-2.0"
 readme = "README.md"
-description = "cli tool to remote control a ka3005p power supply"
-repository = "https://github.com/blessia-blessini/ka3005p"
-keywords = ["power-supply", "remote-control", "serial", "ka3000", "ka3005p"]
+description = "CLI and library to remote control Korad KA3005P and compatible bench power supplies (drop-in fork of ka3005p)"
+repository = "https://github.com/blessia-blessini/psuctl"
+keywords = ["power-supply", "remote-control", "serial", "ka3005p", "korad"]
 categories = ["command-line-utilities"]
+# The README photo is not needed to build; crates.io shows it from the GitHub
+# repository, and a published crate version can never be deleted.
+exclude = ["KA3005P.png"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
 log = "0.4.28"
 env_logger = "0.11.8"
-pyo3 = { version = "0.27.1",  optional = true }
-serialport = "4.8.1"
+pyo3 = { workspace = true, optional = true }
+# no libudev: on Linux the USB vendor id is read from /sys/class/tty instead,
+# so the binaries and wheels need no system library beyond glibc
+serialport = { version = "4.8.1", default-features = false }
 clap = { version = "4.5.51", features = ["derive"] }
 anyhow = "1.0.100"
 human-panic = "2.0.4"
@@ -39,6 +59,11 @@ crate-type = ["rlib"]
 [[bin]]
 name = "ka3005p"
 path = "src/bin/main.rs"
+
+# The same program under the new name
+[[bin]]
+name = "psuctl"
+path = "src/bin/psuctl.rs"
 
 [profile.release]
 lto = true

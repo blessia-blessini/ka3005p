@@ -1,11 +1,13 @@
 # LEGAL NOTE:
-# Copyright (C) 2026 Owner of blessini.com (a.k.a Blessia)
+# Copyright (C) 2026 Blessia Blessini, owner of blessini.com
 # email: blessia AT blessini.com
 #
-# This program is licenced under the
-#   Apache License Version 2.0, January 2004
-#     http://www.apache.org/licenses/
-#   Licence can be found in the root folder of the repository
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# This program is licenced under your choice of either
+#   the MIT License (file LICENSE), or
+#   the Apache License, Version 2.0 (file LICENSE-APACHE,
+#     https://www.apache.org/licenses/LICENSE-2.0)
+# Both licence files are in the root folder of the repository.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -32,12 +34,12 @@ import smoke_test  # noqa: E402
 
 VERSION = "9.8.7"
 WHEELS = (
-    "ka3005p-9.8.7-cp312-cp312-win_amd64.whl",
-    "ka3005p-9.8.7-cp312-cp312-win_arm64.whl",
-    "ka3005p-9.8.7-cp312-cp312-macosx_11_0_arm64.whl",
-    "ka3005p-9.8.7-cp312-cp312-macosx_10_12_x86_64.whl",
-    "ka3005p-9.8.7-cp312-cp312-manylinux_2_39_x86_64.whl",
-    "ka3005p-9.8.7-cp312-cp312-linux_aarch64.whl",
+    "psuctl-9.8.7-cp38-abi3-win_amd64.whl",
+    "psuctl-9.8.7-cp38-abi3-win_arm64.whl",
+    "psuctl-9.8.7-cp38-abi3-macosx_11_0_arm64.whl",
+    "psuctl-9.8.7-cp38-abi3-macosx_10_12_x86_64.whl",
+    "psuctl-9.8.7-cp38-abi3-manylinux_2_35_x86_64.whl",
+    "psuctl-9.8.7-cp38-abi3-manylinux_2_35_aarch64.whl",
 )
 
 
@@ -48,7 +50,7 @@ def fake_artifacts(root, skip=()):
     """Lay out files the way download-artifact (merge-multiple) leaves them."""
     root.mkdir(parents=True, exist_ok=True)
     names = [p["cli_source"] for p in mrp.PLATFORMS] + list(WHEELS)
-    names += ["ka3005p-x86_64-apple-darwin", "ka3005p-aarch64-apple-darwin"]  # per-arch macOS CLIs
+    names += ["psuctl-x86_64-apple-darwin", "psuctl-aarch64-apple-darwin"]  # per-arch macOS CLIs
     for name in names:
         if name not in skip:
             (root / name).write_bytes(f"content of {name}".encode())
@@ -74,13 +76,16 @@ class MakeReleasePageTest(unittest.TestCase):
 
     def test_wheel_tags(self):
         self.assertEqual(mrp.wheel_tags("ka3005p-0.7.0-cp312-cp312-win_amd64.whl"),
-                         ("cp312", "win_amd64"))
+                         ("cp312", "cp312", "win_amd64"))
+        self.assertEqual(mrp.wheel_tags("psuctl-0.7.51-cp38-abi3-win_amd64.whl"),
+                         ("cp38", "abi3", "win_amd64"))
         with self.assertRaises(ValueError):
             mrp.wheel_tags("ka3005p.exe")
 
     def test_python_label(self):
         self.assertEqual(mrp.python_label("cp312"), "Python 3.12")
-        self.assertEqual(mrp.python_label("abi3"), "abi3")
+        self.assertEqual(mrp.python_label("cp38", "abi3"), "Python 3.8 or newer")
+        self.assertEqual(mrp.python_label("py3"), "py3")
 
     def test_complete_set_is_renamed_and_checksummed(self):
         fake_artifacts(self.in_dir)
@@ -113,8 +118,8 @@ class MakeReleasePageTest(unittest.TestCase):
         self.assertEqual(len(rows), len(mrp.PLATFORMS))
         for wheel in WHEELS:
             self.assertIn(f"/releases/download/{VERSION}/{wheel})", page)
-        self.assertIn("Python 3.12", page)
-        self.assertIn(f".\\ka3005p-{VERSION}-windows-x64.exe list", page)
+        self.assertIn("Python 3.8 or newer", page)
+        self.assertIn(f".\\psuctl-{VERSION}-windows-x64.exe list", page)
 
     def test_page_without_tag_has_no_links(self):
         fake_artifacts(self.in_dir)
@@ -131,9 +136,32 @@ class MakeReleasePageTest(unittest.TestCase):
         self.assertIn(mrp.LINUX_NEEDS, cli_part)
         self.assertIn(mrp.LINUX_NEEDS, python_part)
 
+    def test_notices_published_checksummed_and_named_on_page(self):
+        fake_artifacts(self.in_dir)
+        notices = self.tmp / "NOTICE_DEFAULT"
+        notices.write_text("third-party licences", encoding="utf-8")
+        self.assertEqual(self.run_main("--tag", VERSION, "--notices", str(notices)), 0)
+        self.assertEqual((self.out_dir / mrp.NOTICES_FILE).read_text(encoding="utf-8"),
+                         "third-party licences")
+        sums = (self.out_dir / mrp.CHECKSUM_FILE).read_text(encoding="utf-8")
+        self.assertIn(f"  {mrp.NOTICES_FILE}\n", sums)
+        page = (self.out_dir / mrp.PAGE_FILE).read_text(encoding="utf-8")
+        self.assertIn(f"/releases/download/{VERSION}/{mrp.NOTICES_FILE})", page)
+
+    def test_without_notices_no_section(self):
+        fake_artifacts(self.in_dir)
+        self.run_main()
+        page = (self.out_dir / mrp.PAGE_FILE).read_text(encoding="utf-8")
+        self.assertNotIn("Third-party licences", page)
+        self.assertFalse((self.out_dir / mrp.NOTICES_FILE).exists())
+
+    def test_missing_notices_file_fails(self):
+        fake_artifacts(self.in_dir)
+        self.assertEqual(self.run_main("--notices", str(self.tmp / "nope")), 1)
+
     def test_missing_file_fails_and_writes_nothing(self):
-        fake_artifacts(self.in_dir, skip=("ka3005p-aarch64-unknown-linux-gnu",
-                                          "ka3005p-9.8.7-cp312-cp312-win_arm64.whl"))
+        fake_artifacts(self.in_dir, skip=("psuctl-aarch64-unknown-linux-gnu",
+                                          "psuctl-9.8.7-cp38-abi3-win_arm64.whl"))
         self.assertEqual(self.run_main(), 1)
         self.assertFalse(self.out_dir.exists())
 # MakeReleasePageTest END **************************************
@@ -179,6 +207,18 @@ class AbsoluteCliTest(unittest.TestCase):
         path = Path(tempfile.gettempdir()).resolve() / "ka3005p"
         self.assertEqual(smoke_test.absolute_cli(path), path)
 # AbsoluteCliTest END ******************************************
+
+
+#**************************************************************
+# CommandNameTest
+#**************************************************************
+class CommandNameTest(unittest.TestCase):
+
+    def test_names(self):
+        self.assertEqual(smoke_test.command_name(Path("target/release/psuctl.exe")), "psuctl")
+        self.assertEqual(smoke_test.command_name(Path("./psuctl-universal-apple-darwin")), "psuctl")
+        self.assertEqual(smoke_test.command_name(Path("target/release/ka3005p")), "ka3005p")
+# CommandNameTest END ******************************************
 
 
 #**************************************************************

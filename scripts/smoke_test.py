@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 # LEGAL NOTE:
-# Copyright (C) 2026 Owner of blessini.com (a.k.a Blessia)
+# Copyright (C) 2026 Blessia Blessini, owner of blessini.com
 # email: blessia AT blessini.com
 #
-# This program is licenced under the
-#   Apache License Version 2.0, January 2004
-#     http://www.apache.org/licenses/
-#   Licence can be found in the root folder of the repository
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# This program is licenced under your choice of either
+#   the MIT License (file LICENSE), or
+#   the Apache License, Version 2.0 (file LICENSE-APACHE,
+#     https://www.apache.org/licenses/LICENSE-2.0)
+# Both licence files are in the root folder of the repository.
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 # END OF NOTE
 
-"""Elementary smoke tests for the ka3005p CLI and, optionally, the Python module.
+"""Elementary smoke tests for the CLI (ka3005p or psuctl) and, optionally, the Python module.
 
 Two modes:
 
@@ -37,6 +39,7 @@ Examples:
     python scripts/smoke_test.py --cli target/release/ka3005p
     python scripts/smoke_test.py --cli target/release/ka3005p.exe --python
     python scripts/smoke_test.py --cli target/release/ka3005p.exe --python --device COM5
+    python scripts/smoke_test.py --python      # only the installed module (pip install psuctl)
 """
 
 import argparse
@@ -153,6 +156,16 @@ def cargo_version():
 
 
 #**************************************************************
+# command_name
+#**************************************************************
+def command_name(cli):
+    """The name the CLI shows in --version: both commands are built from one
+    program (src/bin/run.rs); a file named psuctl* is psuctl, any other ka3005p."""
+    return "psuctl" if Path(cli).name.startswith("psuctl") else "ka3005p"
+# command_name END *********************************************
+
+
+#**************************************************************
 # parse_status
 #**************************************************************
 def parse_status(text):
@@ -177,7 +190,7 @@ def no_hw_cli_checks(runner, cli):
     def version():
         code, out, err = run_cli(cli, "--version")
         assert code == 0, f"exit {code}, stderr {err.strip()!r}"
-        expected = f"ka3005p {cargo_version()}"
+        expected = f"{command_name(cli)} {cargo_version()}"
         assert out.strip() == expected, f"got {out.strip()!r}, expected {expected!r}"
         return out.strip()
 
@@ -236,8 +249,17 @@ def no_hw_cli_checks(runner, cli):
 #**************************************************************
 # no_hw_python_checks
 #**************************************************************
-def no_hw_python_checks(runner, detected_empty):
-    """Python module checks that need no power supply."""
+def no_hw_python_checks(runner, detected_empty=None):
+    """Python module checks that need no power supply. detected_empty: from the
+    CLI's list; None (no --cli) takes it from list_power_supplies()."""
+    state = {"detected_empty": detected_empty}
+
+    def distribution_version():
+        code, out, err = run_python(
+            "import importlib.metadata as m; print(m.version('psuctl'))")
+        assert code == 0, f"distribution psuctl not installed: {err.strip()}"
+        assert out.strip() == cargo_version(),             f"installed psuctl {out.strip()}, Cargo.toml {cargo_version()}"
+        return f"psuctl {out.strip()}"
 
     def imports():
         code, out, err = run_python(
@@ -252,6 +274,8 @@ def no_hw_python_checks(runner, detected_empty):
             "assert isinstance(devs, list), type(devs)\n"
             "print(devs)")
         assert code == 0, err.strip()
+        if state["detected_empty"] is None:
+            state["detected_empty"] = out.strip() == "[]"
         return out.strip()
 
     def missing_port_raises_exception():
@@ -281,10 +305,11 @@ def no_hw_python_checks(runner, detected_empty):
         assert code == 0, err.strip()
         assert_no_panic(out, err)
 
+    runner.check("python: installed psuctl has the Cargo.toml version", distribution_version)
     runner.check("python: import ka3005p (installed module)", imports)
     runner.check("python: list_power_supplies() returns a list", lists)
     runner.check("python: missing port raises a catchable Exception", missing_port_raises_exception)
-    if detected_empty:
+    if state["detected_empty"]:
         runner.check("python: PowerSupply() without supply raises Exception",
                      no_supply_raises_exception)
     else:
@@ -420,7 +445,8 @@ def absolute_cli(path):
 #**************************************************************
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--cli", required=True, type=Path, help="path to the ka3005p executable")
+    parser.add_argument("--cli", type=Path,
+                        help="path to the ka3005p or psuctl executable")
     parser.add_argument("--python", action="store_true",
                         help="also check the installed Python module (this interpreter)")
     parser.add_argument("--device", metavar="PORT",
@@ -428,15 +454,21 @@ def main(argv=None):
                              "enables the hardware checks")
     args = parser.parse_args(argv)
 
-    if not args.cli.is_file():
+    if not args.cli and not args.python:
+        parser.error("give --cli, --python or both")
+    if args.device and not args.cli:
+        parser.error("--device needs --cli")
+    if args.cli and not args.cli.is_file():
         print(f"smoke_test: CLI not found: {args.cli}", file=sys.stderr)
         return 2
-    args.cli = absolute_cli(args.cli)
 
     runner = Runner()
-    state = no_hw_cli_checks(runner, args.cli)
+    detected_empty = None
+    if args.cli:
+        args.cli = absolute_cli(args.cli)
+        detected_empty = no_hw_cli_checks(runner, args.cli).get("detected_empty", False)
     if args.python:
-        no_hw_python_checks(runner, state.get("detected_empty", False))
+        no_hw_python_checks(runner, detected_empty)
 
     hardware = "NOT RUN (no --device given)"
     if args.device:

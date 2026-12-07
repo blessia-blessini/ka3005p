@@ -1,0 +1,21 @@
+# Builds the Python module (the wheel): maturin uses this crate (pyproject.toml,
+# manifest-path). The code is psuctl's own src/py_module.rs behind its feature
+# python_module, exactly as upstream ka3005p has it; this crate only switches the
+# feature on. Not published. In the workspace so that tools which do not enable
+# optional features - the FOSS scan (ORT runs "cargo metadata" without them) -
+# still see pyo3 and the other crates compiled into the wheel.
+[package]
+name = "psuctl-python"
+version.workspace = true
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "psuctl_python"
+crate-type = ["cdylib"]
+
+[dependencies]
+psuctl = { path = "..", features = ["python_module"] }
+# extension-module: a Python extension does not link libpython itself
+pyo3 = { workspace = true, features = ["extension-module"] }

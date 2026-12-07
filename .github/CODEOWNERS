@@ -1,0 +1,7 @@
+# Every change into a protected branch needs a maintainer's approval; an
+# approval by a bot (e.g. GitHub Actions opening the FOSS notices pull request)
+# does not count, because a bot is not a code owner.
+# One line on purpose: for each file only the LAST matching line counts, so
+# owners on separate "*" lines would replace each other, not add up. Either
+# account's approval is enough; each needs write access to the repository.
+* @blessia-blessini @blessio

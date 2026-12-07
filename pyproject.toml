@@ -3,13 +3,18 @@ requires = ["maturin>=1.5,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "ka3005p"
+# Distribution name; the import name stays ka3005p (`import ka3005p`), as upstream.
+name = "psuctl"
 requires-python = ">=3.8"
 description = "Python interface to control Korad, Tenma, RS, Velleman, Stamos, and other compatible power supplies via their serial interface."
 readme = "python/README.md"
-maintainers = [
-    { name = "Nicola Coretti", email ="nico.coretti@gmail.com" }
+authors = [
+    { name = "Nicola Coretti", email = "nico.coretti@gmail.com" },
 ]
+maintainers = [
+    { name = "Blessia Blessini", email = "blessia@blessini.com" },
+]
+license = { text = "MIT OR Apache-2.0" }
 classifiers = [
     "Development Status :: 4 - Beta",
 
@@ -24,12 +29,19 @@ classifiers = [
 ]
 dynamic = ["version"]
 
+[project.urls]
+Repository = "https://github.com/blessia-blessini/psuctl"
+Upstream = "https://github.com/Nicoretti/ka3005p"
+
 [project.optional-dependencies]
 dev = ["pytest", "maturin_import_hook"]
 
 [tool.maturin]
+# The wheel is built from python-module/ (it switches on psuctl's feature
+# python_module); module name as upstream: ka3005p.ka3005p
+manifest-path = "python-module/Cargo.toml"
+module-name = "ka3005p.ka3005p"
 python-source = "python"
-features = ["pyo3/extension-module", "python_module"]
 # maturin builds the Python module as a cdylib itself (cargo rustc --crate-type cdylib),
 # so Cargo.toml needs no "cdylib": that one made the lib and the bin both write
 # ka3005p.pdb on Windows (cargo "output filename collision" warning).
