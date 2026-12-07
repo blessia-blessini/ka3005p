@@ -1,10 +1,10 @@
 {
   "bomFormat" : "CycloneDX",
   "specVersion" : "1.6",
-  "serialNumber" : "urn:uuid:7c902fb2-a1ba-4004-9cb1-ad1380c5bf58",
+  "serialNumber" : "urn:uuid:f4d74e57-176b-477a-b45a-0385e80d8c88",
   "version" : 1,
   "metadata" : {
-    "timestamp" : "2026-12-07T09:02:29Z",
+    "timestamp" : "2026-12-07T13:16:45Z",
     "tools" : {
       "components" : [
         {
@@ -16,7 +16,7 @@
     },
     "component" : {
       "type" : "application",
-      "bom-ref" : "https://github.com/blessia-blessini/ka3005p.git@92fcaee986d957c817c56b951e7597413a0f346d",
+      "bom-ref" : "https://github.com/blessia-blessini/psuctl.git@63dae94723db68fc492f13a3953fabad6d16a993",
       "group" : "",
       "name" : "psuctl",
       "version" : "0.7.51",
@@ -11859,13 +11859,13 @@
   "externalReferences" : [
     {
       "type" : "vcs",
-      "url" : "https://github.com/blessia-blessini/ka3005p.git",
+      "url" : "https://github.com/blessia-blessini/psuctl.git",
       "comment" : "URL to the Git repository of the projects"
     }
   ],
   "dependencies" : [
     {
-      "ref" : "https://github.com/blessia-blessini/ka3005p.git@92fcaee986d957c817c56b951e7597413a0f346d",
+      "ref" : "https://github.com/blessia-blessini/psuctl.git@63dae94723db68fc492f13a3953fabad6d16a993",
       "dependsOn" : [
         "Crate::anyhow:1.0.100",
         "Crate::clap:4.5.51",
