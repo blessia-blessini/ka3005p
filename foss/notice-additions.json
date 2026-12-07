@@ -3,12 +3,12 @@
   "source": {
     "product": {
       "repository": "blessia-blessini/psuctl",
-      "ref": "63dae94723db68fc492f13a3953fabad6d16a993"
+      "ref": "2c56936a9a2aca7573448480a157ddf389596540"
     },
     "date": "2026-12-07",
-    "legattice": "90008e85025c4a28c88bfda49780be6bcca08382",
+    "legattice": "548a41c0d59e2b9b7423ab94fc567353132f8223",
     "ledger": "2612993eb3055cb0bc829355da20289181f2fb6f",
-    "run": "https://github.com/blessia-blessini/psuctl/actions/runs/47826575862"
+    "run": "https://github.com/blessia-blessini/psuctl/actions/runs/47939850211"
   },
   "additions": [
     {
