@@ -11,7 +11,9 @@ version = "0.7.51"
 # No features here: the published library must not force pyo3's abi3 on users
 # who enable python_module (as upstream). abi3-py38 is set where the wheel is
 # built, in python-module/Cargo.toml.
-pyo3 = { version = "0.27.1" }
+# 0.29: fixes GHSA-36hh-v3qg-5jq4 and GHSA-chgr-c6px-7xpp of 0.27; not 0.30, which
+# dropped Python 3.8 (no abi3-py38) while psuctl supports Python >= 3.8.
+pyo3 = { version = "0.29" }
 
 [package]
 # Published as "psuctl"; the library and the commands keep the name ka3005p, so
