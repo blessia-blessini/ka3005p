@@ -127,8 +127,8 @@ On Windows (MSVC Rust toolchain) you also need the Visual Studio Build Tools wit
 ## License
 This project is licensed under either of
                                                                                                                  
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or [http://www.apache.org/licenses/LICENSE-2.0](http://www.apache.org/licenses/LICENSE-2.0))
+- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/blessia-blessini/psuctl/blob/dev/LICENSE-APACHE) or [http://www.apache.org/licenses/LICENSE-2.0](http://www.apache.org/licenses/LICENSE-2.0))
                                                                                                                  
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or [http://opensource.org/licenses/MIT](http://opensource.org/licenses/MIT))
+- MIT license ([LICENSE](https://github.com/blessia-blessini/psuctl/blob/dev/LICENSE) or [http://opensource.org/licenses/MIT](http://opensource.org/licenses/MIT))
                                                                                                                  
 at your option.

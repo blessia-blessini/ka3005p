@@ -50,7 +50,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    # @main, as in Lattice's build: same owner, an accepted risk.
+    # @main: the scanner has the same owner as psuctl, an accepted risk.
     uses: blessia-blessini/legattice/.github/workflows/scan.yml@main
     with:
       repository: ${{ github.repository }}
@@ -65,9 +65,8 @@ jobs:
       ledger_repository: ${{ secrets.LEGATTICE_LEDGER_REPOSITORY }}
       ledger_key: ${{ secrets.LEGATTICE_LEDGER_KEY }}
 
-  # Keeps foss/ on dev up to date with the scan, as Lattice's build does (job
-  # notices-to-dev there): if the scan's notices, SBOM or notice additions differ
-  # from those committed on dev, a branch made FROM dev with only foss/ changed is
+  # Keeps foss/ on dev up to date with the scan: if the scan's notices, SBOM or
+  # notice additions differ from those committed on dev, a branch made FROM dev with only foss/ changed is
   # pushed and a pull request into dev opened, never two for the same scanned
   # commit. foss/scan.json records which Cargo.lock was scanned; ci.yml (job
   # notices) checks it against the Cargo.lock it builds.

@@ -2,7 +2,7 @@
 [![Crates.io](https://img.shields.io/crates/v/psuctl.svg)](https://crates.io/crates/psuctl)
 [![PyPI](https://img.shields.io/pypi/v/psuctl.svg)](https://pypi.org/project/psuctl/)
 [![documentation](https://docs.rs/psuctl/badge.svg)](https://docs.rs/psuctl)
-![GitHub](https://img.shields.io/github/license/blessia-blessini/psuctl)
+![License](https://img.shields.io/crates/l/psuctl)
 
 # psuctl (formerly KA3005P)
 Command line tool to control power supplies created by Korad, Tenma, RS, Velleman, Stamos, (and other clones) via their serial interface.
@@ -26,7 +26,7 @@ Install only one of the two Python packages: both provide the module `ka3005p`.
 > and are used here only to name the power supplies this tool works with.
 
 <p align="center">
-    <img src=KA3005P.png width="50%" height="50%">
+    <img src="https://raw.githubusercontent.com/blessia-blessini/psuctl/dev/KA3005P.png" width="50%" height="50%">
 </p>
 
 ## Usage
@@ -97,7 +97,7 @@ ps.enable()                                # output on; ps.disable() switches it
 print(ps.status)
 ```
 A `PowerSupply` may be used only from the thread that created it. More:
-[python/README.md](python/README.md).
+[python/README.md](https://github.com/blessia-blessini/psuctl/blob/dev/python/README.md).
 
 **From Rust** (`ka3005p = { package = "psuctl", version = "0.7.51" }`):
 
@@ -116,7 +116,7 @@ fn main() -> anyhow::Result<()> {
 API documentation: [docs.rs/psuctl](https://docs.rs/psuctl).
 
 ## Installation
-- **Download:** the [latest release](../../releases/latest) has the CLI for Windows, macOS and
+- **Download:** the [latest release](https://github.com/blessia-blessini/psuctl/releases/latest) has the CLI for Windows, macOS and
   Linux (x64 and arm64) and a page that says which file you need.
 - **With Rust:** `cargo install psuctl` installs both commands, `psuctl` and `ka3005p`.
 - **Python:** `pip install psuctl` (Python 3.8 or newer), then `import ka3005p`.
@@ -150,7 +150,7 @@ through `/sys/class/tty`, without libudev.
 The Python module is built from this repository with [maturin](https://www.maturin.rs)
 inside a **virtual environment (venv)** in `.venv/`: maturin and the module are installed
 into the venv only, never into the system Python. Step-by-step instructions for
-Windows and Linux: [python/README.md — Building from Source](python/README.md#building-from-source).
+Windows and Linux: [python/README.md — Building from Source](https://github.com/blessia-blessini/psuctl/blob/dev/python/README.md#building-from-source).
 
 The code is `src/py_module.rs`, behind the Cargo feature `python_module` (as upstream). maturin
 builds the wheel from the small crate `python-module/`, which only switches that feature on; it
@@ -194,7 +194,7 @@ The last line says whether hardware was tested: `hardware: RUN on <port>` or
    (see *Third-party licences* below); on a tag a missing or outdated scan stops the run.
 2. **build + smoke test** — on native GitHub-hosted runners, each with unit tests, release CLI,
    Python wheel (with the third-party notices inside), wheel install and the smoke test
-   **without hardware**:
+   **without hardware** (on the three x64 runners also on Python 3.8, the oldest supported):
 
    | | x64 (AMD64) | arm64 |
    | :--- | :--- | :--- |
@@ -214,17 +214,22 @@ The last line says whether hardware was tested: `hardware: RUN on <port>` or
    upstream `ka3005p` 0.7.0, runs unchanged against upstream and against the packaged `psuctl`.
 
 **Releasing:** push a tag. Any tag makes a GitHub Release with all files and `DOWNLOADS.md`
-as its text. Only the tag **`v<version>`** (the version in `Cargo.toml`) also publishes the
-packages, in this order, each followed by a test of what was published:
+as its text, once every build and test above passed. Only the tag **`v<version>`** (the version
+in `Cargo.toml`) also publishes the packages, in this order, each followed by a test of what was
+published — the rehearsal on TestPyPI first, so nothing permanent is published before it passed:
 
 | Job | Publishes / tests | Waits for |
 | :--- | :--- | :--- |
+| testpypi-publish | wheels + sdist on TestPyPI (rehearsal) | — |
+| testpypi-install | `pip install psuctl` (wheel only) from TestPyPI + smoke test, 8 runners, Python 3.8 and newest | — |
 | crate-publish | `psuctl` on crates.io | approval (environment `crates-io`) |
 | crate-verify | `dropin-test/` against `psuctl` from crates.io | — |
-| testpypi-publish | wheels + sdist on TestPyPI (rehearsal) | — |
-| testpypi-install | `pip install psuctl` from TestPyPI + smoke test, 8 runners, Python 3.8 and newest | — |
 | pypi-publish | wheels + sdist on PyPI | approval (environment `pypi`) |
 | pypi-install | the same pip test from PyPI | — |
+
+If a job fails after a publish, use *Re-run failed jobs* (never *Re-run all jobs*); an upload to
+TestPyPI or PyPI that stopped halfway is completed by the re-run. A running tag run is never
+cancelled by a newer push.
 
 ```bash
 git tag v0.7.51 && git push origin v0.7.51
@@ -234,10 +239,12 @@ A version on crates.io or PyPI can never be replaced: a mistake needs a new vers
 
 **One-time setup** (repository owner, on the websites; no token is ever written into the repo):
 - GitHub, *Settings → Environments*: create `crates-io` and `pypi` with yourself as
-  *required reviewer*, and `testpypi` without.
-- crates.io: the first version needs an API token as repository secret
-  `CARGO_REGISTRY_TOKEN` (scope *publish-new*, crate `psuctl`). Afterwards set up
-  *Trusted Publishing* for this repository and workflow `ci.yml`, and delete the token.
+  *required reviewer*, and `testpypi` without — **before the first tag**: GitHub creates a missing
+  environment by itself, without any approval rule, when a job names it.
+- crates.io: the first version needs an API token as a secret `CARGO_REGISTRY_TOKEN` **of the
+  environment `crates-io`** (not of the repository, so only the approved job can read it; scope
+  *publish-new*, crate `psuctl`). Afterwards set up *Trusted Publishing* for this repository,
+  workflow `ci.yml`, environment `crates-io`, and delete the token.
 - pypi.org and test.pypi.org: add a *pending trusted publisher* for project `psuctl`,
   this repository, workflow `ci.yml`, environment `pypi` (resp. `testpypi`).
 
@@ -292,12 +299,12 @@ For more details check out the `ramp.py` script in `scripts/ramp.py`.
 # License
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
+- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/blessia-blessini/psuctl/blob/dev/LICENSE-APACHE) or
   https://www.apache.org/licenses/LICENSE-2.0)
 
-- MIT license ([LICENSE](LICENSE) or https://opensource.org/licenses/MIT)
+- MIT license ([LICENSE](https://github.com/blessia-blessini/psuctl/blob/dev/LICENSE) or https://opensource.org/licenses/MIT)
 
 at your option.
 
-Contributing: pull requests need the [Contributor Licence Agreement](CLA.md) (one comment on your
-first pull request). Privacy: psuctl collects no data at all, see [PRIVACY.md](PRIVACY.md).
+Contributing: pull requests need the [Contributor Licence Agreement](https://github.com/blessia-blessini/psuctl/blob/dev/CLA.md) (one comment on your
+first pull request). Privacy: psuctl collects no data at all, see [PRIVACY.md](https://github.com/blessia-blessini/psuctl/blob/dev/PRIVACY.md).
