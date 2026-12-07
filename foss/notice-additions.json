@@ -2,13 +2,13 @@
   "format": 1,
   "source": {
     "product": {
-      "repository": "blessia-blessini/ka3005p",
-      "ref": "92fcaee986d957c817c56b951e7597413a0f346d"
+      "repository": "blessia-blessini/psuctl",
+      "ref": "bb9b4e00ecd8b7db733cd256e6fcc39740a14f0d"
     },
     "date": "2026-12-07",
     "legattice": "90008e85025c4a28c88bfda49780be6bcca08382",
     "ledger": "f339864e4bf936c92902dcab337938be0c7e2dd8",
-    "run": "https://github.com/blessia-blessini/ka3005p/actions/runs/47784796361"
+    "run": "https://github.com/blessia-blessini/psuctl/actions/runs/47822324411"
   },
   "additions": [
     {
